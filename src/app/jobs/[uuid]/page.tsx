@@ -126,6 +126,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ uuid
           <div className="flex flex-wrap gap-4">
             <JobActions uuid={job.uuid} initialStatus={job.status} />
             <AnalyzeButton uuid={job.uuid} analysisExists={analysis !== null} />
+            <a href={`/jobs/${encodeURIComponent(job.uuid)}/resume`} target="_blank" rel="noreferrer" className="rounded-md border border-border px-4 py-2 font-semibold">Tailored resume</a>
           </div>
           {job.url && <a className="font-semibold text-primary underline" href={job.url} target="_blank" rel="noreferrer">Open on MyCareersFuture</a>}
         </div>

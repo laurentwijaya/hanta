@@ -42,3 +42,40 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+@page {
+  size: A4;
+  margin: 1.5cm;
+}
+
+@media print {
+  body {
+    background: #ffffff;
+    color: #111827;
+  }
+
+  .resume-page-shell {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .resume-toolbar,
+  .resume-warnings,
+  .resume-source {
+    display: none !important;
+  }
+
+  .resume-paper {
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    padding: 0 !important;
+  }
+
+  .resume-section,
+  .resume-section > * {
+    break-inside: avoid-page;
+  }
+}
