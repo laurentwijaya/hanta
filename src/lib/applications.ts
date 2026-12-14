@@ -6,6 +6,7 @@ export type Application = {
   job_uuid: string;
   stage: ApplicationStage;
   applied_at: string | null;
+  interview_at: string | null;
   updated_at: string;
   notes: string;
 };
@@ -20,7 +21,7 @@ function validDate(value: string): boolean {
 }
 
 export function getApplication(uuid: string): Application | null {
-  return (getDB().prepare("SELECT job_uuid, stage, applied_at, updated_at, notes FROM applications WHERE job_uuid = ?")
+  return (getDB().prepare("SELECT job_uuid, stage, applied_at, interview_at, updated_at, notes FROM applications WHERE job_uuid = ?")
     .get(uuid) as Application | undefined) ?? null;
 }
 
@@ -44,16 +45,18 @@ export function setStage(
 
     const now = new Date().toISOString();
     const appliedAt = details.appliedAt ?? existing?.applied_at ?? (stage === "applied" ? now.slice(0, 10) : null);
+    const interviewAt = existing?.interview_at ?? (stage === "interview" ? now.slice(0, 10) : null);
     const notes = details.notes ?? existing?.notes ?? "";
     db.prepare(`
-      INSERT INTO applications (job_uuid, stage, applied_at, updated_at, notes)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO applications (job_uuid, stage, applied_at, interview_at, updated_at, notes)
+      VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(job_uuid) DO UPDATE SET
         stage = excluded.stage,
         applied_at = excluded.applied_at,
+        interview_at = COALESCE(applications.interview_at, excluded.interview_at),
         updated_at = excluded.updated_at,
         notes = excluded.notes
-    `).run(uuid, stage, appliedAt, now, notes);
+    `).run(uuid, stage, appliedAt, interviewAt, now, notes);
     db.prepare("UPDATE jobs SET status = 'saved' WHERE uuid = ?").run(uuid);
     return getApplication(uuid)!;
   })();

@@ -32,6 +32,7 @@ const schema = `
     job_uuid TEXT PRIMARY KEY REFERENCES jobs(uuid),
     stage TEXT NOT NULL,
     applied_at TEXT,
+    interview_at TEXT,
     updated_at TEXT NOT NULL,
     notes TEXT NOT NULL DEFAULT ''
   );
@@ -90,6 +91,10 @@ export function getDB(): Database.Database {
   }
   if (!jobColumns.some((column) => column.name === "district")) {
     db.exec("ALTER TABLE jobs ADD COLUMN district TEXT");
+  }
+  const applicationColumns = db.pragma("table_info(applications)") as Array<{ name: string }>;
+  if (!applicationColumns.some((column) => column.name === "interview_at")) {
+    db.exec("ALTER TABLE applications ADD COLUMN interview_at TEXT");
   }
 
   globalForDB.hantaDB = db;

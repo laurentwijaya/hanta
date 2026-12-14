@@ -67,6 +67,16 @@ describe("application tracking", () => {
     expect(getDB().prepare("SELECT status FROM jobs WHERE uuid = 'job-1'").get()).toEqual({ status: "saved" });
   });
 
+  it("keeps the first interview date when an application advances to offer", () => {
+    addJob("job-2");
+    setStage("job-2", "applied", { appliedAt: "2026-12-01" });
+    setStage("job-2", "interview");
+    const interviewAt = (getDB().prepare("SELECT interview_at FROM applications WHERE job_uuid = 'job-2'").get() as { interview_at: string }).interview_at;
+    setStage("job-2", "offer");
+
+    expect(getDB().prepare("SELECT interview_at FROM applications WHERE job_uuid = 'job-2'").get()).toEqual({ interview_at: interviewAt });
+  });
+
   it("rejects backward and terminal stage transitions", () => {
     addJob("job-1");
     addApplication("job-1", "interview");
