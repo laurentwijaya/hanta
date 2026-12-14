@@ -1,0 +1,48 @@
+{
+  "name": "Alex Tan",
+  "email": "alex.tan@example.invalid",
+  "phone": "+65 0000 0000",
+  "links": ["https://example.invalid/alex"],
+  "summary": "Data analyst building reliable analytics and machine-learning products.",
+  "skills": ["python", "sql", "pandas", "airflow", "scikit-learn", "docker", "aws", "tableau"],
+  "experiences": [
+    {
+      "id": "experience-analytics",
+      "role": "Data Analyst",
+      "company": "Fictional Orchard Labs",
+      "start": "2021-06",
+      "end": null,
+      "bullets": [
+        { "id": "experience-pipelines", "text": "Built Python and SQL data pipelines used by three internal teams." },
+        { "id": "experience-reporting", "text": "Automated weekly reporting with Airflow, pandas, and Tableau." }
+      ]
+    },
+    {
+      "id": "experience-ml",
+      "role": "Machine Learning Intern",
+      "company": "Fictional Merlion Research",
+      "start": "2020-05",
+      "end": "2020-12",
+      "bullets": [
+        { "id": "experience-models", "text": "Trained and evaluated scikit-learn models for customer retention experiments." }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "project-mobility",
+      "name": "Mobility Demand Forecast",
+      "bullets": [
+        { "id": "project-forecast", "text": "Built an Airflow and scikit-learn forecasting pipeline with reproducible evaluations." }
+      ]
+    }
+  ],
+  "education": [
+    { "id": "education-1", "school": "Fictional Singapore University", "credential": "BSc Data Science", "year": "2021" }
+  ],
+  "preferences": {
+    "targetTitles": ["Forward Deployed Engineer", "ML Engineer"],
+    "employmentTypes": ["Full-time"],
+    "minSalary": 6000
+  }
+}
