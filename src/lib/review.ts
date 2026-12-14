@@ -6,9 +6,9 @@ import { callLLM } from "@/lib/llm";
 import { getProfile } from "@/lib/profile";
 
 const NarrativeSchema = z.object({
-  observations: z.array(z.object({ text: z.string().trim().min(1), sourceIds: z.array(z.string()) })),
-  suggestedProfileUpdates: z.array(z.object({ text: z.string().trim().min(1), sourceIds: z.array(z.string()) })),
-  suggestedLearning: z.array(z.object({ text: z.string().trim().min(1), sourceIds: z.array(z.string()) })),
+  observations: z.array(z.object({ text: z.string().trim().min(1), sourceIds: z.array(z.string()).min(1) })),
+  suggestedProfileUpdates: z.array(z.object({ text: z.string().trim().min(1), sourceIds: z.array(z.string()).min(1) })),
+  suggestedLearning: z.array(z.object({ text: z.string().trim().min(1), sourceIds: z.array(z.string()).min(1) })),
   caveats: z.array(z.string()),
 });
 
@@ -82,7 +82,7 @@ function citesProvidedMetric(text: string, tokens: string[]): boolean {
 function validateNarrative(narrative: Narrative, sourceIds: Set<string>): Narrative {
   const filterSources = (items: Narrative["observations"]) => items.flatMap((item) => {
     const valid = [...new Set(item.sourceIds.filter((id) => sourceIds.has(id)))];
-    if (item.sourceIds.length > 0 && valid.length === 0) return [];
+    if (valid.length === 0) return [];
     return [{ ...item, sourceIds: valid }];
   });
   return {
@@ -112,12 +112,12 @@ export async function buildReview(): Promise<ReviewDoc> {
   };
 
   try {
-    const narrative = await callLLM({
+    const rawNarrative = await callLLM({
       system: [
         "Write a concise review using only the supplied metrics, skills, and evidence bullets.",
         "Do not invent numbers or market-wide claims.",
         "Every observation must cite at least one supplied metric token.",
-        "Any profile experience claim must include valid sourceIds from supplied evidence.",
+        "Every narrative item must cite one or more valid sourceIds from supplied evidence; omit an item that has no source bullet.",
         "If any metric has n below 10, mention the small sample in caveats.",
         "Suggest profile updates only when supplied evidence supports them.",
       ].join(" "),
@@ -125,6 +125,7 @@ export async function buildReview(): Promise<ReviewDoc> {
       schema: NarrativeSchema,
       maxTokens: 2048,
     });
+    const narrative = NarrativeSchema.parse(rawNarrative);
     const tokens = metricTokens(metrics);
     if (narrative.observations.some((observation) => !citesProvidedMetric(observation.text, tokens))) {
       return { ...base, narrativeUnavailable: "narrative unavailable (validation failed)" };

@@ -24,6 +24,7 @@ describe("local LLM helper", () => {
 
     await expect(callLLM({ system: "Analyze.", user: "Input.", schema })).resolves.toEqual({ answer: "matched" });
     expect(fetchMock).toHaveBeenCalledWith("http://127.0.0.1:8000/v1/chat/completions", expect.objectContaining({ method: "POST" }));
+    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
     expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toMatchObject({
       model: "Qwen4-35B-A3B",
       temperature: 0.1,
@@ -49,6 +50,18 @@ describe("local LLM helper", () => {
     await expect(callLLM({ system: "Analyze.", user: "Input.", schema })).rejects.toBeInstanceOf(LLMError);
   });
 
+  it("falls back to prompt-only JSON when the endpoint rejects response_format", async () => {
+    setEndpoint();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response({ error: { message: "response_format is not supported" } }, 400))
+      .mockResolvedValueOnce(response({ choices: [{ message: { content: '{"answer":"prompt-only"}' } }] }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(callLLM({ system: "Analyze.", user: "Input.", schema })).resolves.toEqual({ answer: "prompt-only" });
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toHaveProperty("response_format");
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1].body))).not.toHaveProperty("response_format");
+  });
+
   it("rejects missing or invalid endpoint configuration before fetching", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
@@ -61,8 +74,10 @@ describe("local LLM helper", () => {
 
   it("checks the configured model through the local models endpoint", async () => {
     setEndpoint();
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response({ data: [{ id: "Qwen4-35B-A3B" }] })));
+    const fetchMock = vi.fn().mockResolvedValue(response({ data: [{ id: "Qwen4-35B-A3B" }] }));
+    vi.stubGlobal("fetch", fetchMock);
 
     await expect(checkLocalLLM()).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledWith("http://127.0.0.1:8000/v1/models", expect.objectContaining({ signal: expect.any(AbortSignal) }));
   });
 });

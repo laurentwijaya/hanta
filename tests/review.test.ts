@@ -6,6 +6,7 @@ import { getDB } from "../src/lib/db";
 import { callLLM } from "../src/lib/llm";
 import { saveProfile } from "../src/lib/profile";
 import { buildReview } from "../src/lib/review";
+import { isSmallSample } from "../src/lib/applications";
 
 vi.mock("../src/lib/llm", () => ({ callLLM: vi.fn() }));
 
@@ -55,7 +56,7 @@ describe("weekly review builder", () => {
 
   it("keeps deterministic metrics and suppresses narrative with an unprovided metric", async () => {
     vi.mocked(callLLM).mockResolvedValue({
-      observations: [{ text: "Your interview rate was 99%.", sourceIds: [] }],
+      observations: [{ text: "Your interview rate was 99%.", sourceIds: ["evidence-1"] }],
       suggestedProfileUpdates: [], suggestedLearning: [], caveats: [],
     } as never);
 
@@ -71,7 +72,7 @@ describe("weekly review builder", () => {
     vi.mocked(callLLM).mockResolvedValue({
       observations: [{ text: "You applied to 2 jobs and reached 100% response by this measure.", sourceIds: ["missing", "evidence-1"] }],
       suggestedProfileUpdates: [{ text: "Add the reporting pipeline result.", sourceIds: ["evidence-1", "missing"] }],
-      suggestedLearning: [{ text: "Explore analytics engineering.", sourceIds: [] }],
+      suggestedLearning: [{ text: "Explore analytics engineering.", sourceIds: ["evidence-1"] }],
       caveats: ["Small sample."],
     } as never);
 
@@ -83,5 +84,31 @@ describe("weekly review builder", () => {
     expect(review.narrative?.suggestedProfileUpdates[0].sourceIds).toEqual(["evidence-1"]);
     expect(prompt).not.toContain("secret-phone");
     expect(prompt).not.toContain("Unsent summary");
+  });
+
+  it("does not show narrative items whose profile citations are all invalid", async () => {
+    vi.mocked(callLLM).mockResolvedValue({
+      observations: [{ text: "There were 2 applications tracked.", sourceIds: ["missing-id"] }],
+      suggestedProfileUpdates: [{ text: "Add a project result.", sourceIds: ["missing-id"] }],
+      suggestedLearning: [{ text: "Explore analytics engineering.", sourceIds: ["evidence-1"] }],
+      caveats: [],
+    } as never);
+
+    const review = await buildReview();
+
+    expect(review.narrative?.observations).toEqual([]);
+    expect(review.narrative?.suggestedProfileUpdates).toEqual([]);
+    expect(review.narrative?.suggestedLearning).toHaveLength(1);
+  });
+
+  it("flags small samples for application rates and durations", async () => {
+    vi.mocked(callLLM).mockResolvedValue({
+      observations: [{ text: "Two applications were tracked.", sourceIds: ["evidence-1"] }],
+      suggestedProfileUpdates: [], suggestedLearning: [], caveats: [],
+    } as never);
+
+    const review = await buildReview();
+    expect(isSmallSample(review.metrics.funnel.responseRate!.n)).toBe(true);
+    expect(isSmallSample(review.metrics.medianDaysAppliedToInterview!.n)).toBe(true);
   });
 });

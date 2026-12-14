@@ -30,6 +30,11 @@ function parseRequirements(value: string): Requirement[] {
   }
 }
 
+function includesSkill(text: string, skill: string): boolean {
+  const escaped = skill.trim().toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return escaped.length > 0 && new RegExp(`(^|[^a-z0-9])${escaped}(?![a-z0-9])`, "i").test(text);
+}
+
 export function skillDemand(): { rows: SkillDemandRow[]; n: number } {
   const rows = getDB().prepare(`
     SELECT jobs.skills_json, analyses.requirements_json
@@ -45,10 +50,10 @@ export function skillDemand(): { rows: SkillDemandRow[]; n: number } {
     const preferred = new Set<string>();
     for (const requirement of parseRequirements(row.requirements_json)) {
       if (requirement.category !== "must_have" && requirement.category !== "preferred") continue;
-      const description = `${String(requirement.text ?? "")} ${String(requirement.quote ?? "")}`.toLowerCase();
+      const description = `${String(requirement.text ?? "")} ${String(requirement.quote ?? "")}`;
       const target = requirement.category === "must_have" ? mustHave : preferred;
       for (const skill of skills) {
-        if (description.includes(skill.toLowerCase())) target.add(skill);
+        if (includesSkill(description, skill)) target.add(skill);
       }
     }
     for (const skill of mustHave) {

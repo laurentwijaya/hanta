@@ -1,4 +1,4 @@
-import { getOverviewCounts, funnel, nextAction } from "@/lib/applications";
+import { getOverviewCounts, funnel, isSmallSample, nextAction } from "@/lib/applications";
 import { getProfile } from "@/lib/profile";
 import { getRecentPulls } from "@/lib/pull";
 
@@ -72,6 +72,9 @@ export default function Home() {
         <p className="mt-4 text-sm text-muted-foreground">
           Interview/rejection rate: {applicationFunnel.responseRate ? `${applicationFunnel.responseRate.value}% (n=${applicationFunnel.responseRate.n})` : "Not available yet"}.
         </p>
+        {applicationFunnel.responseRate && isSmallSample(applicationFunnel.responseRate.n) && (
+          <p className="mt-2 text-sm text-muted-foreground" role="note">Too few for trends: the response rate uses only {applicationFunnel.responseRate.n} applications.</p>
+        )}
       </section>
 
       <details className="mt-8 rounded-xl border border-border bg-card p-5">

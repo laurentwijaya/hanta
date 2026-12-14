@@ -38,7 +38,12 @@ describe("pull pipeline", () => {
   });
 
   it("deduplicates jobs across keywords and never resets an existing status", async () => {
-    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse({ results: [searchFixture] })));
+    let requestCount = 0;
+    const fetchMock = vi.fn().mockImplementation(() => {
+      requestCount += 1;
+      const result = requestCount === 1 ? searchFixture : { ...searchFixture, description: "<p>Search preview</p>" };
+      return Promise.resolve(jsonResponse({ results: [result] }));
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     const first = runPull(["data analyst"]);
@@ -46,12 +51,14 @@ describe("pull pipeline", () => {
     expect(await first).toMatchObject({ ok: true, newCount: 1 });
     expect(getDB().prepare("SELECT prescore, salary_type, district FROM jobs WHERE uuid = ?").get(searchFixture.uuid))
       .toEqual({ prescore: 50, salary_type: "Monthly", district: "Central" });
-    getDB().prepare("UPDATE jobs SET status = 'saved' WHERE uuid = ?").run(searchFixture.uuid);
+    getDB().prepare("UPDATE jobs SET status = 'saved', description_html = ?, description_complete = 1 WHERE uuid = ?")
+      .run("<p>Authoritative detail text.</p>", searchFixture.uuid);
 
     const second = runPull(["data analyst", "analyst"]);
     await vi.runAllTimersAsync();
     expect(await second).toEqual({ ok: true, newCount: 0 });
-    expect(getDB().prepare("SELECT status FROM jobs WHERE uuid = ?").get(searchFixture.uuid)).toEqual({ status: "saved" });
+    expect(getDB().prepare("SELECT status, description_html, description_complete FROM jobs WHERE uuid = ?").get(searchFixture.uuid))
+      .toEqual({ status: "saved", description_html: "<p>Authoritative detail text.</p>", description_complete: 1 });
     expect(getDB().prepare("SELECT COUNT(*) AS count FROM jobs").get()).toEqual({ count: 1 });
   });
 
@@ -75,8 +82,8 @@ describe("pull pipeline", () => {
     await vi.runAllTimersAsync();
     await pull;
 
-    expect(getDB().prepare("SELECT description_html FROM jobs WHERE uuid = ?").get(searchFixture.uuid))
-      .toEqual({ description_html: result.description });
+    expect(getDB().prepare("SELECT description_html, description_complete FROM jobs WHERE uuid = ?").get(searchFixture.uuid))
+      .toEqual({ description_html: result.description, description_complete: 0 });
   });
 
   it("rejects more than three keywords before making a request", async () => {
@@ -85,5 +92,15 @@ describe("pull pipeline", () => {
 
     await expect(runPull(["one", "two", "three", "four"])).rejects.toThrow();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("records a failed pull when MCF returns an unexpected response shape", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(() => Promise.resolve(jsonResponse({ items: [] }))));
+
+    const pull = runPull(["data analyst"]);
+    await vi.runAllTimersAsync();
+
+    expect(await pull).toMatchObject({ ok: false, newCount: 0 });
+    expect(getDB().prepare("SELECT ok FROM pulls ORDER BY id DESC LIMIT 1").get()).toEqual({ ok: 0 });
   });
 });

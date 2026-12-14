@@ -67,4 +67,14 @@ describe("skill demand aggregation", () => {
   it("returns no rows and a zero sample when no jobs have analyses", () => {
     expect(skillDemand()).toEqual({ rows: [], n: 0 });
   });
+
+  it("matches short and punctuation-heavy skills as tokens rather than substrings", () => {
+    addAnalyzedJob("tokens", ["Go", "C++"], [
+      { text: "Good tooling uses C++", category: "must_have", quote: "C++ required" },
+    ]);
+
+    expect(skillDemand().rows).toEqual([
+      { skill: "C++", mustHaveCount: 1, preferredCount: 0, priority: 3, gapForUser: true },
+    ]);
+  });
 });

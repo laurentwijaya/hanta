@@ -16,9 +16,15 @@ export function saveProfile(profile: Profile): void {
     skills: [...new Set(validated.skills.map((skill) => skill.trim().toLowerCase()).filter(Boolean))],
   };
   const db = getDB();
+  const existing = getProfile();
+  const profileChanged = existing
+    ? JSON.stringify({ skills: existing.skills, experiences: existing.experiences, projects: existing.projects }) !==
+      JSON.stringify({ skills: parsed.skills, experiences: parsed.experiences, projects: parsed.projects })
+    : Boolean(db.prepare("SELECT 1 FROM analyses LIMIT 1").get());
   db.transaction(() => {
     db.prepare("INSERT INTO profile (id, json) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json")
       .run(JSON.stringify(parsed));
+    if (profileChanged) db.prepare("DELETE FROM analyses").run();
     recomputePrescores(parsed);
   })();
 }

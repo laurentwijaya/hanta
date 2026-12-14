@@ -38,6 +38,7 @@ export type NormalizedJob = {
 };
 
 const baseUrl = "https://api.mycareersfuture.gov.sg/v2";
+const requestTimeoutMs = 15_000;
 let lastRequestAt = 0;
 let requestQueue: Promise<void> = Promise.resolve();
 
@@ -53,7 +54,7 @@ async function fetchWithRetry(url: string, init: RequestInit): Promise<Response>
     lastRequestAt = Date.now();
 
     try {
-      const response = await fetch(url, init);
+      const response = await fetch(url, { ...init, signal: AbortSignal.timeout(requestTimeoutMs) });
       if (response.status >= 500 && attempt === 0) continue;
       if (!response.ok) throw new Error(`MCF request failed with HTTP ${response.status}`);
       return response;
@@ -81,8 +82,11 @@ export async function searchJobs(kw: string, page: number, employmentTypes: stri
     headers: { "content-type": "application/json", "mcf-client": "jobseeker" },
     body: JSON.stringify(body),
   });
-  const payload = (await response.json()) as { results?: unknown };
-  return Array.isArray(payload.results) ? (payload.results as McfRawResult[]) : [];
+  const payload: unknown = await response.json();
+  if (typeof payload !== "object" || payload === null || !Array.isArray((payload as { results?: unknown }).results)) {
+    throw new Error("MCF search response is missing a results array.");
+  }
+  return (payload as { results: McfRawResult[] }).results;
 }
 
 export async function fetchJobDetail(uuid: string): Promise<McfRawJob> {

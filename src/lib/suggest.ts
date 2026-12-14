@@ -8,7 +8,7 @@ const SuggestionResponseSchema = z.object({
   suggestions: z.array(z.object({
     value: z.string().trim().min(1),
     rationale: z.string().trim().min(1),
-    sourceIds: z.array(z.string()),
+    sourceIds: z.array(z.string()).min(1),
   })),
 });
 
@@ -67,7 +67,7 @@ export async function suggestAdjacentRoles(): Promise<Suggestion[]> {
       "Suggest adjacent job titles the user may want to consider.",
       "Use only the supplied skills, evidence bullets, current target titles, and pulled job titles.",
       "Treat job titles as context, not market-wide evidence.",
-      "Any rationale claim about the user's past experience must cite supplied sourceIds.",
+      "Every rationale must cite one or more supplied evidence sourceIds. Omit a suggestion if no source bullet supports it.",
       "Return one JSON object with a suggestions array of value, rationale, and sourceIds.",
     ].join(" "),
     user: JSON.stringify({
@@ -81,10 +81,10 @@ export async function suggestAdjacentRoles(): Promise<Suggestion[]> {
   });
 
   const validIds = new Set(evidence.map((item) => item.sourceId));
-  const suggestions = response.suggestions.slice(0, 5).map((suggestion) => ({
+  const suggestions = response.suggestions.map((suggestion) => ({
     ...suggestion,
     sourceIds: [...new Set(suggestion.sourceIds.filter((sourceId) => validIds.has(sourceId)))],
-  }));
+  })).filter((suggestion) => suggestion.sourceIds.length > 0).slice(0, 5);
   const db = getDB();
   const insert = db.prepare("INSERT INTO suggestions (kind, value, rationale, status, created_at) VALUES ('adjacent_role', ?, ?, 'pending', ?)");
   const now = new Date().toISOString();

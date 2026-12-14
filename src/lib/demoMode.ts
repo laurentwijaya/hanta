@@ -121,8 +121,8 @@ export async function seedDemo(options: { force?: boolean } = {}): Promise<{ job
     const insertJob = db.prepare(`
       INSERT INTO jobs (
         uuid, title, company, salary_min, salary_max, salary_type, district, employment_types, position_level,
-        categories, skills_json, description_html, posted_at, expires_at, url, first_seen_at, last_seen_at, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        categories, skills_json, description_html, description_complete, posted_at, expires_at, url, first_seen_at, last_seen_at, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
     `);
     for (const job of demoJobs) {
       insertJob.run(

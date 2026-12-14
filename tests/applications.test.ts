@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getDB } from "../src/lib/db";
-import { funnel, setStage } from "../src/lib/applications";
+import { funnel, isSmallSample, setStage } from "../src/lib/applications";
 
 function addJob(uuid: string, status = "saved") {
   getDB().prepare("INSERT INTO jobs (uuid, title, first_seen_at, last_seen_at, status) VALUES (?, ?, ?, ?, ?)")
@@ -55,6 +55,12 @@ describe("application tracking", () => {
 
   it("returns a null response rate when there are no applications", () => {
     expect(funnel().responseRate).toBeNull();
+  });
+
+  it("flags rates with fewer than ten observations as too small for trends", () => {
+    expect(isSmallSample(2)).toBe(true);
+    expect(isSmallSample(9)).toBe(true);
+    expect(isSmallSample(10)).toBe(false);
   });
 
   it("tracks stage progression and preserves applied date and notes", () => {

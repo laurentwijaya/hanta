@@ -43,7 +43,7 @@ The jobs list uses a free skill-overlap prescore to sort pulled jobs:
 100 × |profile skills ∩ job skills| / max(1, number of job skills)
 ```
 
-Both skill lists are trimmed, lowercased, and deduplicated. A profile edit recalculates existing prescores. The list shows the overlap count beside the percentage; this is a quick ordering aid, not the final fit score.
+Both skill lists are trimmed, lowercased, and deduplicated. Editing matching skills or experience/project evidence recalculates existing prescores and invalidates derived analyses so old citations cannot be mistaken for matches against changed evidence. The list shows the overlap count beside the percentage; this is a quick ordering aid, not the final fit score.
 
 ### Evidence-backed analysis
 
@@ -57,13 +57,13 @@ Every profile evidence bullet has a stable ID. A model-generated experience clai
 
 Skill demand is aggregated from analyzed jobs by matching normalized MCF skill names against extracted must-have/preferred requirement text. The priority is `3 × must-have job count + preferred job count`. Counts are shown with the number of analyzed jobs; fewer than 10 jobs is labeled too small for trends. This is your selected sample, not a market-wide ranking.
 
-The review page combines deterministic application/skill metrics with a short model-generated narrative. A narrative observation that cites a number not present in the supplied metrics is suppressed. Application rates and median durations include their sample size.
+The review page combines deterministic application/skill metrics with a short model-generated narrative. A narrative observation that cites a number not present in the supplied metrics is suppressed. The response metric is `(interview + rejected) / all applications`; it is shown with its sample size and a too-small-for-trends warning under 10. Median days to interview also shows its sample size and warning.
 
 ## Data and AI flow
 
 - Hanta stores the profile, jobs, analyses, suggestions, and applications in local SQLite at `data/hanta.db`.
 - MCF search requests go directly from your machine/IP to MCF. Requests are paced at least one second apart; each user-triggered pull uses at most three selected keywords and one search page per keyword.
-- MCF search results may omit descriptions. Hanta fetches and caches a job detail only when a user opens or analyzes a job that lacks a usable description. Full plain text is required for analysis; raw HTML is never rendered.
+- MCF search results may omit or truncate descriptions. Hanta treats them as previews and fetches/caches the authoritative detail the first time a user opens or analyzes a job. Full plain text is required for analysis; raw HTML is never rendered.
 - Profile/job prompts go to `LLM_BASE_URL`, which should point to the local oMLX/Strata server. Hanta sends only the skills/evidence needed for a task, not profile contact details, and has no remote-model fallback. If you configure an off-device endpoint, prompt content goes to that host.
 - Hanta has no accounts, telemetry, scheduled pulls, or automatic applications.
 

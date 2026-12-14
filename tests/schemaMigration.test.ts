@@ -36,6 +36,7 @@ describe("database schema migration", () => {
 
       expect(columns.map((column) => column.name)).toContain("salary_type");
       expect(columns.map((column) => column.name)).toContain("district");
+      expect(columns.map((column) => column.name)).toContain("description_complete");
       expect(applicationColumns.map((column) => column.name)).toContain("interview_at");
       expect(row).toEqual({ uuid: "existing", title: "Analyst" });
     } finally {

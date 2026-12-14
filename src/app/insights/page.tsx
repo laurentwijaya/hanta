@@ -2,6 +2,7 @@ import { skillDemand } from "@/lib/aggregate";
 import SuggestionsPanel from "@/app/insights/SuggestionsPanel";
 import { getProfile } from "@/lib/profile";
 import { getSuggestions } from "@/lib/suggest";
+import { isSmallSample } from "@/lib/applications";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ export default function InsightsPage() {
       ) : (
         <section className="mt-8 rounded-xl border border-border bg-card p-6">
           <h2 className="text-xl font-semibold">Based on {n} analyzed {n === 1 ? "job" : "jobs"}</h2>
-          {n < 10 && <p className="mt-3 rounded-md bg-muted p-3" role="note">Too few for trends: this is an early sample, not a market-wide signal.</p>}
+          {isSmallSample(n) && <p className="mt-3 rounded-md bg-muted p-3" role="note">Too few for trends: this is an early sample, not a market-wide signal.</p>}
           <div className="mt-5 overflow-x-auto">
             <table className="w-full min-w-[560px] border-collapse text-left">
               <caption className="sr-only">Most frequent must-have and preferred skills from analyzed jobs</caption>

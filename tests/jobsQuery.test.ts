@@ -60,8 +60,35 @@ describe("jobs queries", () => {
   it("recalculates saved job prescores when the profile changes", () => {
     saveProfile(profile(["python"]));
     insertJob("skills", { postedAt: "2026-12-14", skills: [" SQL ", "tableau"] });
+    getDB().prepare(`
+      INSERT INTO analyses (job_uuid, requirements_json, match_json, score, summary, model, created_at)
+      VALUES ('skills', '[]', '[]', 70, '{}', 'test', '2026-12-14T00:00:00Z')
+    `).run();
     saveProfile(profile(["SQL"]));
 
     expect(getDB().prepare("SELECT prescore FROM jobs WHERE uuid = 'skills'").get()).toEqual({ prescore: 50 });
+    expect(getDB().prepare("SELECT COUNT(*) AS count FROM analyses").get()).toEqual({ count: 0 });
+  });
+
+  it("keeps analyses when a profile is saved without changing its evidence", () => {
+    const sameProfile = profile(["python"]);
+    saveProfile(sameProfile);
+    insertJob("same-profile", { postedAt: "2026-12-14", skills: ["python"] });
+    getDB().prepare(`INSERT INTO analyses (job_uuid, requirements_json, match_json, score, summary, model, created_at)
+      VALUES ('same-profile', '[]', '[]', 100, '{}', 'test', '2026-12-14T00:00:00Z')`).run();
+    saveProfile(sameProfile);
+
+    expect(getDB().prepare("SELECT COUNT(*) AS count FROM analyses").get()).toEqual({ count: 1 });
+  });
+
+  it("keeps analyses when only profile contact details change", () => {
+    const sameEvidence = profile(["python"]);
+    saveProfile(sameEvidence);
+    insertJob("contact-only", { postedAt: "2026-12-14", skills: ["python"] });
+    getDB().prepare(`INSERT INTO analyses (job_uuid, requirements_json, match_json, score, summary, model, created_at)
+      VALUES ('contact-only', '[]', '[]', 100, '{}', 'test', '2026-12-14T00:00:00Z')`).run();
+    saveProfile({ ...sameEvidence, email: "updated@example.test" });
+
+    expect(getDB().prepare("SELECT COUNT(*) AS count FROM analyses").get()).toEqual({ count: 1 });
   });
 });

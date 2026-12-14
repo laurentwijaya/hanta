@@ -46,7 +46,7 @@ describe("adjacent role suggestions", () => {
       suggestions: Array.from({ length: 6 }, (_, index) => ({
         value: index === 0 ? "Analytics Engineer" : `Role ${index}`,
         rationale: "Your SQL reporting work may transfer.",
-        sourceIds: index === 0 ? ["evidence-1"] : ["missing-id"],
+        sourceIds: index === 1 ? ["missing-id"] : ["evidence-1", "extra-invalid-id"],
       })),
     } as never);
 
@@ -55,7 +55,8 @@ describe("adjacent role suggestions", () => {
 
     expect(suggestions).toHaveLength(5);
     expect(suggestions.find((suggestion) => suggestion.value === "Analytics Engineer")?.sourceIds).toEqual(["evidence-1"]);
-    expect(suggestions.filter((suggestion) => suggestion.sourceIds.length === 0)).toHaveLength(4);
+    expect(suggestions.some((suggestion) => suggestion.value === "Role 1")).toBe(false);
+    expect(suggestions.every((suggestion) => suggestion.sourceIds.length === 1 && suggestion.sourceIds[0] === "evidence-1")).toBe(true);
     expect(prompt).toContain("SQL");
     expect(prompt).toContain("Analytics Engineer");
     expect(prompt).not.toContain("secret-phone");

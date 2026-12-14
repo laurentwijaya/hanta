@@ -7,6 +7,8 @@ export class LLMError extends Error {
   }
 }
 
+const requestTimeoutMs = 120_000;
+
 type LLMOptions<T> = {
   system: string;
   user: string;
@@ -50,7 +52,7 @@ export async function checkLocalLLM(): Promise<void> {
   const { baseUrl, model } = config();
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/models`);
+    response = await fetch(`${baseUrl}/models`, { signal: AbortSignal.timeout(requestTimeoutMs) });
   } catch (error) {
     throw new LLMError("Could not reach the configured local model endpoint.", { cause: error });
   }
@@ -67,33 +69,51 @@ export async function checkLocalLLM(): Promise<void> {
 
 type ChatResponse = { choices?: Array<{ message?: { content?: unknown } }> };
 
+function rejectsJsonMode(message: string): boolean {
+  return /response_format|json_object/i.test(message) && /unsupported|not supported|unknown|unrecognized|invalid/i.test(message);
+}
+
 export async function callLLM<T>({ system, user, schema, maxTokens }: LLMOptions<T>): Promise<T> {
   const { baseUrl, model } = config();
   let userMessage = user;
+  let useJsonMode = true;
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const body: Record<string, unknown> = {
-      model,
-      temperature: 0.1,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: `${system}\nReturn only one valid JSON object. Do not use Markdown fences.` },
-        { role: "user", content: userMessage },
-      ],
-    };
-    if (maxTokens !== undefined) body.max_tokens = maxTokens;
-
     let response: Response;
-    try {
-      response = await fetch(`${baseUrl}/chat/completions`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
-      });
-    } catch (error) {
-      throw new LLMError("Could not reach the configured local model endpoint.", { cause: error });
+    while (true) {
+      const body: Record<string, unknown> = {
+        model,
+        temperature: 0.1,
+        messages: [
+          { role: "system", content: `${system}\nReturn only one valid JSON object. Do not use Markdown fences.` },
+          { role: "user", content: userMessage },
+        ],
+      };
+      if (useJsonMode) body.response_format = { type: "json_object" };
+      if (maxTokens !== undefined) body.max_tokens = maxTokens;
+
+      try {
+        response = await fetch(`${baseUrl}/chat/completions`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(requestTimeoutMs),
+        });
+      } catch (error) {
+        throw new LLMError("Could not reach the configured local model endpoint.", { cause: error });
+      }
+
+      if ((response.status === 400 || response.status === 422) && useJsonMode) {
+        const errorBody = await response.text().catch(() => "");
+        if (rejectsJsonMode(errorBody)) {
+          useJsonMode = false;
+          continue;
+        }
+        throw new LLMError(`Local model endpoint returned HTTP ${response.status}.`);
+      }
+      if (!response.ok) throw new LLMError(`Local model endpoint returned HTTP ${response.status}.`);
+      break;
     }
-    if (!response.ok) throw new LLMError(`Local model endpoint returned HTTP ${response.status}.`);
 
     try {
       const completion = (await response.json()) as ChatResponse;

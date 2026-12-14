@@ -11,6 +11,10 @@ export type Application = {
   notes: string;
 };
 
+export function isSmallSample(n: number): boolean {
+  return n < 10;
+}
+
 const stageOrder: ApplicationStage[] = ["applied", "screening", "interview", "offer"];
 const terminalStages = new Set<ApplicationStage>(["rejected", "withdrawn"]);
 

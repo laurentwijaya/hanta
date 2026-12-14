@@ -1,5 +1,6 @@
 import { buildReview } from "@/lib/review";
 import { getProfile } from "@/lib/profile";
+import { isSmallSample } from "@/lib/applications";
 
 export const dynamic = "force-dynamic";
 
@@ -40,16 +41,18 @@ export default async function ReviewPage() {
           <p className="rounded-lg border border-border bg-card p-4">
             Interview/rejection rate: <strong>{metrics.funnel.responseRate ? `${metrics.funnel.responseRate.value}%` : "Not available"}</strong>
             {metrics.funnel.responseRate && <span> (n={metrics.funnel.responseRate.n})</span>}
+            {metrics.funnel.responseRate && isSmallSample(metrics.funnel.responseRate.n) && <span className="mt-2 block text-sm text-muted-foreground">Too few for trends.</span>}
           </p>
           <p className="rounded-lg border border-border bg-card p-4">
             Median time to interview: <strong>{metrics.medianDaysAppliedToInterview ? `${metrics.medianDaysAppliedToInterview.value} days` : "Not available"}</strong>
             {metrics.medianDaysAppliedToInterview && <span> (n={metrics.medianDaysAppliedToInterview.n})</span>}
+            {metrics.medianDaysAppliedToInterview && isSmallSample(metrics.medianDaysAppliedToInterview.n) && <span className="mt-2 block text-sm text-muted-foreground">Too few for trends.</span>}
           </p>
         </div>
         <div className="mt-4 rounded-lg border border-border bg-card p-4">
           <h3 className="font-semibold">Skill demand</h3>
           <p className="mt-1 text-sm text-muted-foreground">Based on {metrics.skillDemand.n} analyzed jobs.</p>
-          {metrics.skillDemand.n < 10 && <p className="mt-2 text-sm" role="note">Too few for trends: this is an early personal sample.</p>}
+          {isSmallSample(metrics.skillDemand.n) && <p className="mt-2 text-sm" role="note">Too few for trends: this is an early personal sample.</p>}
           {metrics.skillDemand.rows.length > 0 && (
             <ul className="mt-3 flex flex-wrap gap-2">
               {metrics.skillDemand.rows.map((row) => <li key={row.skill} className="rounded-full bg-muted px-3 py-1 text-sm">{row.skill}: {row.mustHaveCount} must-have, {row.preferredCount} preferred</li>)}

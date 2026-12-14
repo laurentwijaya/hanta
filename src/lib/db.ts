@@ -20,6 +20,7 @@ const schema = `
     categories TEXT,
     skills_json TEXT,
     description_html TEXT,
+    description_complete INTEGER NOT NULL DEFAULT 0,
     posted_at TEXT,
     expires_at TEXT,
     url TEXT,
@@ -91,6 +92,9 @@ export function getDB(): Database.Database {
   }
   if (!jobColumns.some((column) => column.name === "district")) {
     db.exec("ALTER TABLE jobs ADD COLUMN district TEXT");
+  }
+  if (!jobColumns.some((column) => column.name === "description_complete")) {
+    db.exec("ALTER TABLE jobs ADD COLUMN description_complete INTEGER NOT NULL DEFAULT 0");
   }
   const applicationColumns = db.pragma("table_info(applications)") as Array<{ name: string }>;
   if (!applicationColumns.some((column) => column.name === "interview_at")) {

@@ -77,7 +77,7 @@ function upsertJob(job: NormalizedJob, skills: string[], profileSkills: string[]
       position_level = excluded.position_level,
       categories = excluded.categories,
       skills_json = excluded.skills_json,
-      description_html = COALESCE(excluded.description_html, jobs.description_html),
+      description_html = CASE WHEN jobs.description_complete = 1 THEN jobs.description_html ELSE COALESCE(excluded.description_html, jobs.description_html) END,
       posted_at = excluded.posted_at,
       expires_at = excluded.expires_at,
       url = excluded.url,
@@ -141,13 +141,13 @@ export async function runPull(keywords: string[]): Promise<PullResult> {
 
 export async function ensureJobDescription(uuid: string): Promise<string> {
   const db = getDB();
-  const row = db.prepare("SELECT description_html FROM jobs WHERE uuid = ?").get(uuid) as { description_html: string | null } | undefined;
+  const row = db.prepare("SELECT description_html, description_complete FROM jobs WHERE uuid = ?").get(uuid) as { description_html: string | null; description_complete: number } | undefined;
   if (!row) throw new Error("Job not found.");
-  if (row.description_html && htmlToText(row.description_html)) return row.description_html;
+  if (row.description_complete === 1 && row.description_html && htmlToText(row.description_html)) return row.description_html;
 
   const detail = await fetchJobDetail(uuid);
   const description = detail.description?.trim();
   if (!description || !htmlToText(description)) throw new Error("The job description is unavailable from MCF.");
-  db.prepare("UPDATE jobs SET description_html = ? WHERE uuid = ?").run(description, uuid);
+  db.prepare("UPDATE jobs SET description_html = ?, description_complete = 1 WHERE uuid = ?").run(description, uuid);
   return description;
 }

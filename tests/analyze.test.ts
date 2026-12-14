@@ -41,8 +41,8 @@ describe("job analysis", () => {
     vi.stubEnv("LLM_MODEL", "Qwen4-35B-A3B");
     saveProfile(profile);
     getDB().prepare(`
-      INSERT INTO jobs (uuid, title, first_seen_at, last_seen_at, description_html, skills_json)
-      VALUES (?, ?, ?, ?, ?, ?)
+      INSERT INTO jobs (uuid, title, first_seen_at, last_seen_at, description_html, description_complete, skills_json)
+      VALUES (?, ?, ?, ?, ?, 1, ?)
     `).run("job-1", "Data Analyst", "2026-12-14", "2026-12-14", "<p>SQL is required. Cloud exposure preferred.</p>", "[]");
     vi.mocked(callLLM).mockResolvedValue(response as never);
   });
