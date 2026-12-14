@@ -30,6 +30,7 @@ describe("database schema migration", () => {
       const row = db.prepare("SELECT uuid, title FROM jobs WHERE uuid = 'existing'").get();
 
       expect(columns.map((column) => column.name)).toContain("salary_type");
+      expect(columns.map((column) => column.name)).toContain("district");
       expect(row).toEqual({ uuid: "existing", title: "Analyst" });
     } finally {
       db?.close();

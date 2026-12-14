@@ -46,15 +46,16 @@ function upsertJob(job: NormalizedJob, skills: string[], profileSkills: string[]
   const exists = db.prepare("SELECT 1 FROM jobs WHERE uuid = ?").get(job.uuid);
   db.prepare(`
     INSERT INTO jobs (
-      uuid, title, company, salary_min, salary_max, salary_type, employment_types, position_level,
+      uuid, title, company, salary_min, salary_max, salary_type, district, employment_types, position_level,
       categories, skills_json, description_html, posted_at, expires_at, url, first_seen_at, last_seen_at, prescore
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(uuid) DO UPDATE SET
       title = excluded.title,
       company = excluded.company,
       salary_min = excluded.salary_min,
       salary_max = excluded.salary_max,
       salary_type = excluded.salary_type,
+      district = excluded.district,
       employment_types = excluded.employment_types,
       position_level = excluded.position_level,
       categories = excluded.categories,
@@ -72,6 +73,7 @@ function upsertJob(job: NormalizedJob, skills: string[], profileSkills: string[]
     job.salary_min,
     job.salary_max,
     job.salary_type,
+    job.district,
     JSON.stringify(job.employment_types),
     job.position_level,
     JSON.stringify(job.categories),

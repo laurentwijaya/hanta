@@ -44,8 +44,8 @@ describe("pull pipeline", () => {
     const first = runPull(["data analyst"]);
     await vi.runAllTimersAsync();
     expect(await first).toMatchObject({ ok: true, newCount: 1 });
-    expect(getDB().prepare("SELECT prescore, salary_type FROM jobs WHERE uuid = ?").get(searchFixture.uuid))
-      .toEqual({ prescore: 50, salary_type: "Monthly" });
+    expect(getDB().prepare("SELECT prescore, salary_type, district FROM jobs WHERE uuid = ?").get(searchFixture.uuid))
+      .toEqual({ prescore: 50, salary_type: "Monthly", district: "Central" });
     getDB().prepare("UPDATE jobs SET status = 'saved' WHERE uuid = ?").run(searchFixture.uuid);
 
     const second = runPull(["data analyst", "analyst"]);

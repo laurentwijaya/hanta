@@ -1,4 +1,5 @@
 import { getDB } from "@/lib/db";
+import { recomputePrescores } from "@/lib/jobsQuery";
 import { ProfileSchema, type Profile } from "@/lib/profileSchema";
 
 export { ProfileSchema, type Profile } from "@/lib/profileSchema";
@@ -14,9 +15,12 @@ export function saveProfile(profile: Profile): void {
     ...validated,
     skills: [...new Set(validated.skills.map((skill) => skill.trim().toLowerCase()).filter(Boolean))],
   };
-  getDB()
-    .prepare("INSERT INTO profile (id, json) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json")
-    .run(JSON.stringify(parsed));
+  const db = getDB();
+  db.transaction(() => {
+    db.prepare("INSERT INTO profile (id, json) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json")
+      .run(JSON.stringify(parsed));
+    recomputePrescores(parsed);
+  })();
 }
 
 const entities: Record<string, string> = {
