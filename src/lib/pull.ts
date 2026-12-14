@@ -3,6 +3,7 @@ import { getProfile, htmlToText } from "@/lib/profile";
 import { fetchJobDetail, normalizeJob, searchJobs, type NormalizedJob } from "@/lib/mcf";
 
 export type PullResult = { ok: boolean; newCount: number; error?: string };
+export type PullHistoryRow = { id: number; started_at: string; ok: boolean; keywords: string[]; new_count: number; error: string | null };
 
 function readSetting(key: string): string | null {
   const row = getDB().prepare("SELECT value FROM settings WHERE key = ?").get(key) as { value: string } | undefined;
@@ -27,6 +28,22 @@ export function getPullKeywords(): string[] {
   const keywords = getProfile()?.preferences.targetTitles ?? [];
   writeSetting("pull_keywords", JSON.stringify(keywords));
   return keywords;
+}
+
+export function getRecentPulls(limit = 10): PullHistoryRow[] {
+  const safeLimit = Math.max(1, Math.min(50, Math.trunc(limit)));
+  const rows = getDB().prepare("SELECT id, started_at, ok, keywords_json, new_count, error FROM pulls ORDER BY id DESC LIMIT ?")
+    .all(safeLimit) as Array<{ id: number; started_at: string; ok: number; keywords_json: string; new_count: number; error: string | null }>;
+  return rows.map((row) => {
+    let keywords: string[] = [];
+    try {
+      const parsed: unknown = JSON.parse(row.keywords_json);
+      if (Array.isArray(parsed)) keywords = parsed.filter((item): item is string => typeof item === "string");
+    } catch {
+      keywords = [];
+    }
+    return { id: row.id, started_at: row.started_at, ok: row.ok === 1, keywords, new_count: row.new_count, error: row.error };
+  });
 }
 
 function getDaysWindow(): number {

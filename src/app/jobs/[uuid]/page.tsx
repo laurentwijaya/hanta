@@ -1,8 +1,10 @@
 import { notFound } from "next/navigation";
 import AnalyzeButton from "@/app/jobs/AnalyzeButton";
+import ApplicationTracker from "@/app/jobs/ApplicationTracker";
 import JobActions from "@/app/jobs/JobActions";
 import { getJob } from "@/lib/jobsQuery";
 import { getAnalysis, getScoreBreakdown } from "@/lib/analyze";
+import { getApplication } from "@/lib/applications";
 import { getProfile, htmlToText } from "@/lib/profile";
 import { ensureJobDescription } from "@/lib/pull";
 
@@ -15,6 +17,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ uuid
   const job = getJob(uuid);
   if (!job) notFound();
   const analysis = getAnalysis(uuid);
+  const application = getApplication(uuid);
   const profile = getProfile();
 
   let description = "";
@@ -127,6 +130,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ uuid
           {job.url && <a className="font-semibold text-primary underline" href={job.url} target="_blank" rel="noreferrer">Open on MyCareersFuture</a>}
         </div>
       </article>
+      <ApplicationTracker uuid={job.uuid} initial={application} />
     </main>
   );
 }
