@@ -1,0 +1,7 @@
+{
+  "uuid": "job-uuid-1",
+  "title": "Data Analyst",
+  "postedCompany": { "name": "Example Analytics" },
+  "description": "<p>Build and maintain data pipelines.</p><ul><li>Use SQL and Tableau.</li></ul>",
+  "metadata": { "newPostingDate": "2026-12-14", "expiryDate": "2027-01-13" }
+}

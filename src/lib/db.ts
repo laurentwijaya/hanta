@@ -13,6 +13,7 @@ const schema = `
     company TEXT,
     salary_min INTEGER,
     salary_max INTEGER,
+    salary_type TEXT,
     employment_types TEXT,
     position_level TEXT,
     categories TEXT,
@@ -82,6 +83,10 @@ export function getDB(): Database.Database {
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
   db.exec(schema);
+  const jobColumns = db.pragma("table_info(jobs)") as Array<{ name: string }>;
+  if (!jobColumns.some((column) => column.name === "salary_type")) {
+    db.exec("ALTER TABLE jobs ADD COLUMN salary_type TEXT");
+  }
 
   globalForDB.hantaDB = db;
   globalForDB.hantaDBPath = dbPath;
