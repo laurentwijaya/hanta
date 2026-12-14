@@ -1,7 +1,18 @@
 import { skillDemand } from "@/lib/aggregate";
+import SuggestionsPanel from "@/app/insights/SuggestionsPanel";
+import { getProfile } from "@/lib/profile";
+import { getSuggestions } from "@/lib/suggest";
+
+export const dynamic = "force-dynamic";
 
 export default function InsightsPage() {
   const { rows, n } = skillDemand();
+  const profile = getProfile();
+  const evidence = Object.fromEntries([
+    ...(profile?.experiences.flatMap((experience) => experience.bullets) ?? []),
+    ...(profile?.projects.flatMap((project) => project.bullets) ?? []),
+  ].map((bullet) => [bullet.id, bullet.text]));
+  const suggestions = getSuggestions();
 
   return (
     <main className="mx-auto max-w-5xl px-6 py-10">
@@ -49,6 +60,7 @@ export default function InsightsPage() {
           <p className="mt-5 text-sm text-muted-foreground">This is a personal sample of jobs you analyzed, not a market-wide skills ranking.</p>
         </section>
       )}
+      <SuggestionsPanel initialSuggestions={suggestions} evidence={evidence} />
     </main>
   );
 }
