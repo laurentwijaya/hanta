@@ -64,7 +64,8 @@ body {
 
   .resume-toolbar,
   .resume-warnings,
-  .resume-source {
+  .resume-source,
+  .resume-screen-only {
     display: none !important;
   }
 

@@ -95,7 +95,11 @@ function buildDoc(generated: GeneratedResume, profile: Profile): ResumeDoc {
   }
 
   const validSourceIds = new Set(evidence.map((item) => item.sourceId));
-  const sourceIds = [...new Set(generated.summary.sourceIds.filter((sourceId) => validSourceIds.has(sourceId)))];
+  const summaryText = generated.summary.text.trim();
+  const isPlaceholderSummary = /^(?:\.{2,}|…+)$/u.test(summaryText);
+  const sourceIds = isPlaceholderSummary
+    ? []
+    : [...new Set(generated.summary.sourceIds.filter((sourceId) => validSourceIds.has(sourceId)))];
   const profileSkills = new Map(profile.skills.map((skill) => [skill.toLowerCase(), skill]));
   const skills = [...new Set(generated.skills.map((skill) => profileSkills.get(skill.trim().toLowerCase())).filter((skill): skill is string => Boolean(skill)))];
 
@@ -132,8 +136,8 @@ export async function buildResume(uuid: string): Promise<ResumeDoc> {
     "Every summary claim and generated experience/project bullet must reference its sourceId. Do not invent evidence.",
     "Include the strongest relevant experience and project bullets; do not return empty experience or projects when matching evidence is supplied.",
     "Return only profile skills exactly as supplied. Do not invent dates, employers, credentials, metrics, or skills.",
-    "If no supported summary can be written, use empty text and an empty sourceIds array.",
-    'Return exactly this JSON shape: {"summary":{"text":"...","sourceIds":["source-id"]},"skills":["sql"],"experience":[{"bullets":[{"text":"...","sourceId":"experience-bullet-id"}]}],"projects":[{"bullets":[{"text":"...","sourceId":"project-bullet-id"}]}]}.',
+    "Do not use placeholders or ellipses. Any non-empty summary must be real prose supported by supplied sourceIds; otherwise use empty text and an empty sourceIds array.",
+    "Return exactly the fields required by the supplied JSON Schema, with no explanatory prose.",
   ].join(" ");
   const evidence = evidenceFor(profile);
   const baseUser = JSON.stringify({

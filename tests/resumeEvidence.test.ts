@@ -63,7 +63,8 @@ describe("resume evidence handling", () => {
 
     expect(callLLM).toHaveBeenCalledTimes(2);
     expect(vi.mocked(callLLM).mock.calls[0][0].system).toContain("Copy every sourceId exactly from the supplied evidence.");
-    expect(vi.mocked(callLLM).mock.calls[0][0].system).toContain('"experience":[{"bullets":[{"text":"...","sourceId":"experience-bullet-id"}]}]');
+    expect(vi.mocked(callLLM).mock.calls[0][0].system).toContain("Do not use placeholders or ellipses.");
+    expect(vi.mocked(callLLM).mock.calls[0][0].system).not.toContain("...");
     expect(vi.mocked(callLLM).mock.calls[1][0].user).toContain("previous draft lost evidence while validating sourceIds");
     expect(resume.experience).toHaveLength(1);
     expect(resume.projects).toHaveLength(1);
@@ -105,6 +106,19 @@ describe("resume evidence handling", () => {
       profileEvidenceBullets: 2,
     });
     expect(JSON.stringify(warning.mock.calls)).not.toContain("PRIVATE");
+  });
+
+  it("drops a literal ellipsis summary instead of rendering it", async () => {
+    vi.mocked(callLLM).mockResolvedValue({
+      ...validDraft,
+      summary: { text: "...", sourceIds: ["evidence-experience"] },
+    } as never);
+
+    const resume = await buildResume("job-1");
+
+    expect(resume.summary).toEqual({ text: "", sourceIds: [] });
+    expect(resume.experience).toHaveLength(1);
+    expect(resume.projects).toHaveLength(1);
   });
 
   it("fails instead of returning a bare resume when retry still has no evidence-backed content", async () => {

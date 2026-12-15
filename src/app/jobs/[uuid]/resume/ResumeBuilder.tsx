@@ -58,7 +58,7 @@ export default function ResumeBuilder({ uuid, targetTitle, profile }: { uuid: st
           <header className="border-b border-border pb-5 text-center">
             <h1 className="text-3xl font-bold">{profile.name}</h1>
             <p className="mt-2 text-sm">{[profile.email, profile.phone, ...profile.links].filter(Boolean).join(" · ")}</p>
-            <p className="mt-3 font-semibold">Tailored for {targetTitle}</p>
+            <p className="resume-screen-only mt-3 font-semibold">Tailored for {targetTitle}</p>
           </header>
 
           {resume.summary.text && (
