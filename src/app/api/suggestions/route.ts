@@ -1,12 +1,15 @@
 import { z } from "zod";
 import { actOnSuggestion, suggestAdjacentRoles } from "@/lib/suggest";
+import { crossOriginRejection } from "@/lib/requestOrigin";
 
 const ActionSchema = z.object({
   id: z.number().int().positive(),
   status: z.enum(["accepted", "dismissed"]),
 });
 
-export async function POST(): Promise<Response> {
+export async function POST(request: Request): Promise<Response> {
+  const rejected = crossOriginRejection(request);
+  if (rejected) return rejected;
   try {
     return Response.json({ suggestions: await suggestAdjacentRoles() });
   } catch (error) {
@@ -17,6 +20,8 @@ export async function POST(): Promise<Response> {
 }
 
 export async function PATCH(request: Request): Promise<Response> {
+  const rejected = crossOriginRejection(request);
+  if (rejected) return rejected;
   let body: unknown;
   try {
     body = await request.json();

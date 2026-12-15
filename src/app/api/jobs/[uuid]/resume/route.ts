@@ -1,9 +1,12 @@
 import { buildResume, estimatePageFit } from "@/lib/resume";
+import { crossOriginRejection } from "@/lib/requestOrigin";
 
 export async function POST(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ uuid: string }> },
 ): Promise<Response> {
+  const rejected = crossOriginRejection(request);
+  if (rejected) return rejected;
   const { uuid } = await context.params;
   try {
     const resume = await buildResume(uuid);

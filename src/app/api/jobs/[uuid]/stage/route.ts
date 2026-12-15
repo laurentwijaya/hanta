@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { setStage } from "@/lib/applications";
+import { crossOriginRejection } from "@/lib/requestOrigin";
 
 const StageRequestSchema = z.object({
   stage: z.enum(["applied", "screening", "interview", "offer", "rejected", "withdrawn"]),
@@ -11,6 +12,8 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ uuid: string }> },
 ): Promise<Response> {
+  const rejected = crossOriginRejection(request);
+  if (rejected) return rejected;
   let body: unknown;
   try {
     body = await request.json();

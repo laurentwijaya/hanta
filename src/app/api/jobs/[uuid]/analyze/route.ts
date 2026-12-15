@@ -1,9 +1,12 @@
 import { analyzeJob } from "@/lib/analyze";
+import { crossOriginRejection } from "@/lib/requestOrigin";
 
 export async function POST(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ uuid: string }> },
 ): Promise<Response> {
+  const rejected = crossOriginRejection(request);
+  if (rejected) return rejected;
   const { uuid } = await context.params;
   try {
     return Response.json(await analyzeJob(uuid));

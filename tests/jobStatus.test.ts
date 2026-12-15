@@ -37,6 +37,17 @@ describe("job status API", () => {
     expect(getDB().prepare("SELECT status FROM jobs WHERE uuid = 'job-1'").get()).toEqual({ status: "dismissed" });
   });
 
+  it("rejects cross-origin writes without changing job status", async () => {
+    const response = await POST(new Request("http://localhost/api/jobs/job-1/status", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://evil.example" },
+      body: JSON.stringify({ status: "dismissed" }),
+    }), { params: Promise.resolve({ uuid: "job-1" }) });
+
+    expect(response.status).toBe(403);
+    expect(getDB().prepare("SELECT status FROM jobs WHERE uuid = 'job-1'").get()).toEqual({ status: "new" });
+  });
+
   it("rejects invalid statuses and missing jobs", async () => {
     const invalid = await POST(new Request("http://localhost/api/jobs/job-1/status", {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ status: "new" }),

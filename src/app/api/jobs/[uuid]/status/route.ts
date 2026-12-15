@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { setJobStatus } from "@/lib/jobsQuery";
+import { crossOriginRejection } from "@/lib/requestOrigin";
 
 const JobStatusSchema = z.object({ status: z.enum(["saved", "dismissed"]) });
 
@@ -7,6 +8,8 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ uuid: string }> },
 ): Promise<Response> {
+  const rejected = crossOriginRejection(request);
+  if (rejected) return rejected;
   let body: unknown;
   try {
     body = await request.json();
