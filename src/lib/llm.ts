@@ -69,14 +69,29 @@ export async function checkLocalLLM(): Promise<void> {
 
 type ChatResponse = { choices?: Array<{ message?: { content?: unknown } }> };
 
-function rejectsJsonMode(message: string): boolean {
-  return /response_format|json_object/i.test(message) && /unsupported|not supported|unknown|unrecognized|invalid/i.test(message);
+function rejectsStructuredOutput(message: string): boolean {
+  return /response_format|json_schema|json_object/i.test(message) && /unsupported|not supported|unknown|unrecognized|invalid/i.test(message);
+}
+
+function validationDiagnostic(error: unknown, attempt: number) {
+  if (error instanceof z.ZodError) {
+    return {
+      attempt,
+      type: "schema",
+      issues: error.issues.map(({ path, code }) => ({ path, code })),
+    };
+  }
+  if (error instanceof SyntaxError) return { attempt, type: "json" };
+  return { attempt, type: "response", message: error instanceof Error ? error.message : "Unknown response error." };
 }
 
 export async function callLLM<T>({ system, user, schema, maxTokens }: LLMOptions<T>): Promise<T> {
   const { baseUrl, model } = config();
+  const jsonSchema = z.toJSONSchema(schema);
+  delete jsonSchema.$schema;
   let userMessage = user;
-  let useJsonMode = true;
+  let responseFormatMode: "schema" | "json_object" | "prompt" = "schema";
+  const failures = [];
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     let response: Response;
@@ -89,7 +104,14 @@ export async function callLLM<T>({ system, user, schema, maxTokens }: LLMOptions
           { role: "user", content: userMessage },
         ],
       };
-      if (useJsonMode) body.response_format = { type: "json_object" };
+      if (responseFormatMode === "schema") {
+        body.response_format = {
+          type: "json_schema",
+          json_schema: { name: "hanta_response", strict: true, schema: jsonSchema },
+        };
+      } else if (responseFormatMode === "json_object") {
+        body.response_format = { type: "json_object" };
+      }
       if (maxTokens !== undefined) body.max_tokens = maxTokens;
 
       try {
@@ -103,15 +125,19 @@ export async function callLLM<T>({ system, user, schema, maxTokens }: LLMOptions
         throw new LLMError("Could not reach the configured local model endpoint.", { cause: error });
       }
 
-      if ((response.status === 400 || response.status === 422) && useJsonMode) {
+      if ((response.status === 400 || response.status === 422) && responseFormatMode !== "prompt") {
         const errorBody = await response.text().catch(() => "");
-        if (rejectsJsonMode(errorBody)) {
-          useJsonMode = false;
+        if (rejectsStructuredOutput(errorBody)) {
+          responseFormatMode = responseFormatMode === "schema" ? "json_object" : "prompt";
           continue;
         }
         throw new LLMError(`Local model endpoint returned HTTP ${response.status}.`);
       }
       if (!response.ok) throw new LLMError(`Local model endpoint returned HTTP ${response.status}.`);
+      if (responseFormatMode === "schema") {
+        const warning = response.headers.get("warning");
+        if (warning) console.warn("Local model endpoint warning for JSON Schema:", warning);
+      }
       break;
     }
 
@@ -121,7 +147,11 @@ export async function callLLM<T>({ system, user, schema, maxTokens }: LLMOptions
       if (typeof content !== "string") throw new Error("Completion did not contain text content.");
       return schema.parse(JSON.parse(content));
     } catch (error) {
-      if (attempt === 1) throw new LLMError("Local model returned invalid JSON or data that did not match the expected schema.", { cause: error });
+      failures.push(validationDiagnostic(error, attempt + 1));
+      if (attempt === 1) {
+        console.error("Local model response validation failed:", JSON.stringify(failures, null, 2));
+        throw new LLMError("Local model returned invalid JSON or data that did not match the expected schema.", { cause: error });
+      }
       userMessage = `${user}\n\nThe previous response failed validation. Return a corrected JSON object. Validation error: ${error instanceof Error ? error.message : String(error)}`;
     }
   }
