@@ -156,7 +156,7 @@ export default function ProfilePage() {
         </div>
         <p className="sr-only" role="status" aria-live="polite">{status}</p>
 
-        <fieldset className="rounded-xl border border-border bg-card p-6">
+        <fieldset disabled={saving} className="rounded-xl border border-border bg-card p-6">
           <legend className="px-2 text-lg font-semibold">Identity</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid gap-1 font-medium" htmlFor="name">Name
@@ -177,14 +177,14 @@ export default function ProfilePage() {
           </div>
         </fieldset>
 
-        <fieldset className="rounded-xl border border-border bg-card p-6">
+        <fieldset disabled={saving} className="rounded-xl border border-border bg-card p-6">
           <legend className="px-2 text-lg font-semibold">Skills</legend>
           <label className="grid gap-1 font-medium" htmlFor="skills">Skills <span className="font-normal text-muted-foreground">Comma-separated</span>
             <input id="skills" value={skillsText} onChange={(event) => setSkillsText(event.target.value)} className="rounded-md border border-border px-3 py-2 font-normal" />
           </label>
         </fieldset>
 
-        <fieldset className="rounded-xl border border-border bg-card p-6">
+        <fieldset disabled={saving} className="rounded-xl border border-border bg-card p-6">
           <legend className="px-2 text-lg font-semibold">Experience</legend>
           <div className="space-y-5">
             {profile.experiences.map((experience, index) => (
@@ -223,7 +223,7 @@ export default function ProfilePage() {
           <button type="button" className="mt-4 rounded-md border border-border px-3 py-2 font-semibold" onClick={() => updateField("experiences", [...profile.experiences, { id: newId(), role: "", company: "", start: "", end: null, bullets: [] }])}>Add experience</button>
         </fieldset>
 
-        <fieldset className="rounded-xl border border-border bg-card p-6">
+        <fieldset disabled={saving} className="rounded-xl border border-border bg-card p-6">
           <legend className="px-2 text-lg font-semibold">Projects</legend>
           <div className="space-y-5">
             {profile.projects.map((project, index) => (
@@ -251,7 +251,7 @@ export default function ProfilePage() {
           <button type="button" className="mt-4 rounded-md border border-border px-3 py-2 font-semibold" onClick={() => updateField("projects", [...profile.projects, { id: newId(), name: "", bullets: [] }])}>Add project</button>
         </fieldset>
 
-        <fieldset className="rounded-xl border border-border bg-card p-6">
+        <fieldset disabled={saving} className="rounded-xl border border-border bg-card p-6">
           <legend className="px-2 text-lg font-semibold">Education</legend>
           <div className="space-y-4">
             {profile.education.map((education, index) => (
@@ -272,7 +272,7 @@ export default function ProfilePage() {
           <button type="button" className="mt-4 rounded-md border border-border px-3 py-2 font-semibold" onClick={() => updateField("education", [...profile.education, { id: newId(), school: "", credential: "", year: "" }])}>Add education</button>
         </fieldset>
 
-        <fieldset className="rounded-xl border border-border bg-card p-6">
+        <fieldset disabled={saving} className="rounded-xl border border-border bg-card p-6">
           <legend className="px-2 text-lg font-semibold">Preferences</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid gap-1" htmlFor="target-titles">Target titles <span className="text-muted-foreground">Comma-separated</span>
