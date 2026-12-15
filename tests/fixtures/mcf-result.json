@@ -1,0 +1,16 @@
+{
+  "uuid": "job-uuid-1",
+  "title": "Data Analyst",
+  "postedCompany": { "name": "Example Analytics" },
+  "salary": { "minimum": 3000, "maximum": 3450, "type": { "salaryType": "Monthly" } },
+  "employmentTypes": [{ "employmentType": "Contract" }],
+  "positionLevels": [{ "position": "Junior Executive" }],
+  "categories": [{ "category": "Information Technology" }],
+  "skills": [{ "skill": "Tableau" }, { "skill": "SQL" }],
+  "address": { "districts": [{ "location": "Central" }] },
+  "metadata": {
+    "newPostingDate": "2026-12-14",
+    "expiryDate": "2027-01-13",
+    "jobDetailsUrl": "https://example.test/jobs/job-uuid-1"
+  }
+}
