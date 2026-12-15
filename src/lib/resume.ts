@@ -114,6 +114,10 @@ function buildDoc(generated: GeneratedResume, profile: Profile): ResumeDoc {
   };
 }
 
+function bulletCount(groups: Array<{ bullets: ResumeBullet[] }>): number {
+  return groups.reduce((count, group) => count + group.bullets.length, 0);
+}
+
 export async function buildResume(uuid: string): Promise<ResumeDoc> {
   const job = getJob(uuid);
   if (!job) throw new Error("Job not found.");
@@ -124,9 +128,12 @@ export async function buildResume(uuid: string): Promise<ResumeDoc> {
 
   const system = [
     "Create a concise, ATS-friendly resume draft tailored to the target role.",
-    "Use only supplied profile evidence bullets. Every summary claim and generated bullet must reference its sourceId.",
+    "Use only supplied profile evidence bullets. Copy every sourceId exactly from the supplied evidence.",
+    "Every summary claim and generated experience/project bullet must reference its sourceId. Do not invent evidence.",
+    "Include the strongest relevant experience and project bullets; do not return empty experience or projects when matching evidence is supplied.",
     "Return only profile skills exactly as supplied. Do not invent dates, employers, credentials, metrics, or skills.",
-    "Return JSON with summary {text, sourceIds}, skills, experience groups of bullets {text, sourceId}, and project groups of bullets {text, sourceId}.",
+    "If no supported summary can be written, use empty text and an empty sourceIds array.",
+    'Return exactly this JSON shape: {"summary":{"text":"...","sourceIds":["source-id"]},"skills":["sql"],"experience":[{"bullets":[{"text":"...","sourceId":"experience-bullet-id"}]}],"projects":[{"bullets":[{"text":"...","sourceId":"project-bullet-id"}]}]}.',
   ].join(" ");
   const evidence = evidenceFor(profile);
   const baseUser = JSON.stringify({
@@ -134,14 +141,48 @@ export async function buildResume(uuid: string): Promise<ResumeDoc> {
     profileSkills: profile.skills,
     evidence,
   });
+  let retryGuidance = "";
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const user = attempt === 0
       ? baseUser
-      : `${baseUser}\n\nThe previous draft exceeded two pages. Keep the strongest relevant evidence and fit within two pages.`;
+      : `${baseUser}\n\n${retryGuidance}`;
     const generated = await callLLM({ system, user, schema: GeneratedResumeSchema, maxTokens: 4096 });
     const resume = buildDoc(generated, profile);
-    if (!estimatePageFit(resume).overTwoPages || attempt === 1) return resume;
+    const counts = {
+      generatedExperienceBullets: bulletCount(generated.experience),
+      retainedExperienceBullets: bulletCount(resume.experience),
+      generatedProjectBullets: bulletCount(generated.projects),
+      retainedProjectBullets: bulletCount(resume.projects),
+      generatedSummarySources: generated.summary.sourceIds.length,
+      retainedSummarySources: resume.summary.sourceIds.length,
+      profileEvidenceBullets: evidence.length,
+    };
+    const bulletEvidenceDropped = counts.generatedExperienceBullets > counts.retainedExperienceBullets
+      || counts.generatedProjectBullets > counts.retainedProjectBullets;
+    const summarySourcesDropped = counts.generatedSummarySources > counts.retainedSummarySources;
+    const hasSummary = Boolean(resume.summary.text.trim() && resume.summary.sourceIds.length > 0);
+    const noEvidenceBackedContent = evidence.length > 0
+      && counts.retainedExperienceBullets === 0
+      && counts.retainedProjectBullets === 0
+      && !hasSummary;
+    const evidenceIssue = bulletEvidenceDropped || summarySourcesDropped || noEvidenceBackedContent;
+    const retryForEvidence = bulletEvidenceDropped || noEvidenceBackedContent;
+    if (evidenceIssue) console.warn("Resume evidence selection:", counts);
+
+    if (attempt === 1 && noEvidenceBackedContent) {
+      throw new Error("The model could not produce an evidence-backed resume. Review the profile evidence and retry.");
+    }
+
+    const pageFit = estimatePageFit(resume);
+    if (attempt === 0 && (pageFit.overTwoPages || retryForEvidence)) {
+      retryGuidance = [
+        pageFit.overTwoPages && "The previous draft exceeded two pages. Keep the strongest relevant evidence and fit within two pages.",
+        retryForEvidence && "The previous draft lost evidence while validating sourceIds. Copy every sourceId exactly from the supplied evidence and include relevant experience/project bullets.",
+      ].filter(Boolean).join(" ");
+      continue;
+    }
+    return resume;
   }
 
   throw new Error("Could not build a resume.");
