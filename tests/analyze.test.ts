@@ -90,6 +90,17 @@ describe("job analysis", () => {
     expect(analysis.summary).toEqual({ text: "", sourceIds: [] });
   });
 
+  it("discards an analysis if profile evidence changes while the model is running", async () => {
+    vi.mocked(callLLM).mockImplementation(async () => {
+      saveProfile({ ...profile, skills: ["python"] });
+      return response as never;
+    });
+
+    await expect(analyzeJob("job-1")).rejects.toThrow("Profile changed while the job was being analyzed. Retry the analysis.");
+    expect(getDB().prepare("SELECT status FROM jobs WHERE uuid = 'job-1'").get()).toEqual({ status: "new" });
+    expect(getDB().prepare("SELECT COUNT(*) AS count FROM analyses").get()).toEqual({ count: 0 });
+  });
+
   it("keeps a job visible and unanalyzed when the model call fails", async () => {
     vi.mocked(callLLM).mockRejectedValue(new Error("model offline"));
 

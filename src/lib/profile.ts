@@ -4,28 +4,48 @@ import { ProfileSchema, type Profile } from "@/lib/profileSchema";
 
 export { ProfileSchema, type Profile } from "@/lib/profileSchema";
 
+export class ProfileConflictError extends Error {
+  constructor(message = "Profile changed in another tab. Reload it before saving again.") {
+    super(message);
+    this.name = "ProfileConflictError";
+  }
+}
+
 export function getProfile(): Profile | null {
   const row = getDB().prepare("SELECT json FROM profile WHERE id = 1").get() as { json: string } | undefined;
   return row ? ProfileSchema.parse(JSON.parse(row.json)) : null;
 }
 
-export function saveProfile(profile: Profile): void {
+export function getProfileRevision(): number {
+  const row = getDB().prepare("SELECT revision FROM profile WHERE id = 1").get() as { revision: number } | undefined;
+  return row?.revision ?? 0;
+}
+
+export function saveProfile(profile: Profile, options: { expectedRevision?: number } = {}): number {
   const validated = ProfileSchema.parse(profile);
   const parsed = {
     ...validated,
     skills: [...new Set(validated.skills.map((skill) => skill.trim().toLowerCase()).filter(Boolean))],
   };
   const db = getDB();
-  const existing = getProfile();
-  const profileChanged = existing
-    ? JSON.stringify({ skills: existing.skills, experiences: existing.experiences, projects: existing.projects }) !==
-      JSON.stringify({ skills: parsed.skills, experiences: parsed.experiences, projects: parsed.projects })
-    : Boolean(db.prepare("SELECT 1 FROM analyses LIMIT 1").get());
-  db.transaction(() => {
-    db.prepare("INSERT INTO profile (id, json) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json")
-      .run(JSON.stringify(parsed));
+  return db.transaction(() => {
+    const currentRevision = getProfileRevision();
+    if (options.expectedRevision !== undefined && options.expectedRevision !== currentRevision) {
+      throw new ProfileConflictError();
+    }
+    const existing = getProfile();
+    const profileChanged = existing
+      ? JSON.stringify({ skills: existing.skills, experiences: existing.experiences, projects: existing.projects }) !==
+        JSON.stringify({ skills: parsed.skills, experiences: parsed.experiences, projects: parsed.projects })
+      : Boolean(db.prepare("SELECT 1 FROM analyses LIMIT 1").get());
+    const revision = currentRevision + 1;
+    db.prepare(`
+      INSERT INTO profile (id, json, revision) VALUES (1, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET json = excluded.json, revision = excluded.revision
+    `).run(JSON.stringify(parsed), revision);
     if (profileChanged) db.prepare("DELETE FROM analyses").run();
     recomputePrescores(parsed);
+    return revision;
   })();
 }
 

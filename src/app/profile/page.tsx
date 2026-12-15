@@ -34,6 +34,7 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [isNewProfile, setIsNewProfile] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const [etag, setEtag] = useState("");
   const [saveError, setSaveError] = useState("");
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
@@ -45,6 +46,7 @@ export default function ProfilePage() {
     try {
       const response = await fetch("/api/profile");
       if (!response.ok) throw new Error("Could not load your profile. Try again.");
+      setEtag(response.headers.get("etag") ?? "");
       const result = (await response.json()) as { profile: Profile | null };
       const loadedProfile = result.profile ?? emptyProfile;
       setIsNewProfile(!result.profile);
@@ -99,11 +101,12 @@ export default function ProfilePage() {
     try {
       const response = await fetch("/api/profile", {
         method: "PUT",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...(etag ? { "if-match": etag } : {}) },
         body: JSON.stringify(payload),
       });
       const result = (await response.json()) as { profile?: Profile; error?: string };
       if (!response.ok) throw new Error(result.error ?? "Could not save your profile.");
+      setEtag(response.headers.get("etag") ?? etag);
       const savedProfile = result.profile ?? payload;
       setProfile(savedProfile);
       setIsNewProfile(false);

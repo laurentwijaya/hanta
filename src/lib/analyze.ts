@@ -3,7 +3,7 @@ import { getDB } from "@/lib/db";
 import { analysisSystemPrompt } from "@/lib/analyzePrompt";
 import { callLLM } from "@/lib/llm";
 import { getJob } from "@/lib/jobsQuery";
-import { getProfile, htmlToText } from "@/lib/profile";
+import { getProfile, getProfileRevision, htmlToText, ProfileConflictError } from "@/lib/profile";
 import { ensureJobDescription } from "@/lib/pull";
 
 const RequirementSchema = z.object({
@@ -65,6 +65,7 @@ export async function analyzeJob(uuid: string): Promise<Analysis> {
   if (!job) throw new Error("Job not found.");
   const profile = getProfile();
   if (!profile) throw new Error("Create a profile before analyzing jobs.");
+  const profileRevision = getProfileRevision();
 
   const jobText = htmlToText(await ensureJobDescription(uuid));
   const evidence = profileEvidence(profile);
@@ -92,6 +93,9 @@ export async function analyzeJob(uuid: string): Promise<Analysis> {
 
   const db = getDB();
   db.transaction(() => {
+    if (getProfileRevision() !== profileRevision) {
+      throw new ProfileConflictError("Profile changed while the job was being analyzed. Retry the analysis.");
+    }
     db.prepare(`
       INSERT INTO analyses (job_uuid, requirements_json, match_json, score, summary, model, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?)

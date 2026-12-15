@@ -47,6 +47,27 @@ describe("profile API", () => {
     expect(await (await GET()).json()).toEqual({ profile: validProfile });
   });
 
+  it("uses profile revisions to reject a stale save from another tab", async () => {
+    const initial = await GET();
+    const first = await PUT(new Request("http://localhost/api/profile", {
+      method: "PUT",
+      headers: { "content-type": "application/json", "if-match": initial.headers.get("etag")! },
+      body: JSON.stringify({ ...validProfile, name: "First tab" }),
+    }));
+    const stale = await PUT(new Request("http://localhost/api/profile", {
+      method: "PUT",
+      headers: { "content-type": "application/json", "if-match": initial.headers.get("etag")! },
+      body: JSON.stringify({ ...validProfile, name: "Second tab" }),
+    }));
+
+    expect(initial.headers.get("etag")).toBe("\"0\"");
+    expect(first.status).toBe(200);
+    expect(first.headers.get("etag")).toBe("\"1\"");
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toEqual({ error: "Profile changed in another tab. Reload it before saving again." });
+    expect(await (await GET()).json()).toEqual({ profile: { ...validProfile, name: "First tab" } });
+  });
+
   it("returns the first validation issue with a 400 response", async () => {
     const response = await PUT(new Request("http://localhost/api/profile", {
       method: "PUT",

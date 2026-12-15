@@ -5,7 +5,8 @@ import { dirname, resolve } from "node:path";
 const schema = `
   CREATE TABLE IF NOT EXISTS profile (
     id INTEGER PRIMARY KEY CHECK (id = 1),
-    json TEXT NOT NULL
+    json TEXT NOT NULL,
+    revision INTEGER NOT NULL DEFAULT 0
   );
   CREATE TABLE IF NOT EXISTS jobs (
     uuid TEXT PRIMARY KEY,
@@ -95,6 +96,10 @@ export function getDB(): Database.Database {
   }
   if (!jobColumns.some((column) => column.name === "description_complete")) {
     db.exec("ALTER TABLE jobs ADD COLUMN description_complete INTEGER NOT NULL DEFAULT 0");
+  }
+  const profileColumns = db.pragma("table_info(profile)") as Array<{ name: string }>;
+  if (!profileColumns.some((column) => column.name === "revision")) {
+    db.exec("ALTER TABLE profile ADD COLUMN revision INTEGER NOT NULL DEFAULT 0");
   }
   const applicationColumns = db.pragma("table_info(applications)") as Array<{ name: string }>;
   if (!applicationColumns.some((column) => column.name === "interview_at")) {

@@ -25,19 +25,23 @@ describe("database schema migration", () => {
           job_uuid TEXT PRIMARY KEY REFERENCES jobs(uuid), stage TEXT NOT NULL,
           applied_at TEXT, updated_at TEXT NOT NULL, notes TEXT NOT NULL DEFAULT ''
         );
+        CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL);
         INSERT INTO jobs (uuid, title, first_seen_at, last_seen_at) VALUES ('existing', 'Analyst', 'now', 'now');
+        INSERT INTO profile (id, json) VALUES (1, '{}');
       `);
       legacy.close();
 
       db = getDB();
       const columns = db.pragma("table_info(jobs)") as Array<{ name: string }>;
       const applicationColumns = db.pragma("table_info(applications)") as Array<{ name: string }>;
+      const profileColumns = db.pragma("table_info(profile)") as Array<{ name: string }>;
       const row = db.prepare("SELECT uuid, title FROM jobs WHERE uuid = 'existing'").get();
 
       expect(columns.map((column) => column.name)).toContain("salary_type");
       expect(columns.map((column) => column.name)).toContain("district");
       expect(columns.map((column) => column.name)).toContain("description_complete");
       expect(applicationColumns.map((column) => column.name)).toContain("interview_at");
+      expect(profileColumns.map((column) => column.name)).toContain("revision");
       expect(row).toEqual({ uuid: "existing", title: "Analyst" });
     } finally {
       db?.close();
