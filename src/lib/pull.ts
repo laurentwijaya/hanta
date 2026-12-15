@@ -1,5 +1,6 @@
 import { getDB } from "@/lib/db";
-import { getProfile, htmlToText } from "@/lib/profile";
+import { recomputePrescores } from "@/lib/jobsQuery";
+import { getProfile, getProfileRevision, htmlToText } from "@/lib/profile";
 import { fetchJobDetail, normalizeJob, searchJobs, type NormalizedJob } from "@/lib/mcf";
 
 export type PullResult = { ok: boolean; newCount: number; error?: string };
@@ -113,6 +114,7 @@ export async function runPull(keywords: string[]): Promise<PullResult> {
   const db = getDB();
   const startedAt = new Date().toISOString();
   const profile = getProfile();
+  const profileRevision = getProfileRevision();
   const profileSkills = profile?.skills ?? [];
   const employmentTypes = profile?.preferences.employmentTypes ?? [];
   const cutoff = Date.now() - getDaysWindow() * 24 * 60 * 60 * 1000;
@@ -131,6 +133,11 @@ export async function runPull(keywords: string[]): Promise<PullResult> {
     } catch (error) {
       errors.push(`${keyword}: ${error instanceof Error ? error.message : "MCF request failed."}`);
     }
+  }
+
+  if (getProfileRevision() !== profileRevision) {
+    const currentProfile = getProfile();
+    if (currentProfile) recomputePrescores(currentProfile);
   }
 
   const error = errors.length > 0 ? errors.join("; ") : undefined;

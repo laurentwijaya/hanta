@@ -62,6 +62,24 @@ describe("pull pipeline", () => {
     expect(getDB().prepare("SELECT COUNT(*) AS count FROM jobs").get()).toEqual({ count: 1 });
   });
 
+  it("recomputes prescores when the profile changes during a pull", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => {
+      await gate;
+      return jsonResponse({ results: [searchFixture] });
+    }));
+
+    const pull = runPull(["data analyst"]);
+    await vi.advanceTimersByTimeAsync(1500);
+    saveProfile({ ...profile, skills: ["SQL", "Tableau"] });
+    release();
+    await vi.runAllTimersAsync();
+
+    expect(await pull).toMatchObject({ ok: true, newCount: 1 });
+    expect(getDB().prepare("SELECT prescore FROM jobs WHERE uuid = ?").get(searchFixture.uuid)).toEqual({ prescore: 100 });
+  });
+
   it("filters postings older than the configured window", async () => {
     const oldJob = { ...searchFixture, metadata: { ...searchFixture.metadata, newPostingDate: "2026-12-01" } };
     const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse({ results: [oldJob] })));
