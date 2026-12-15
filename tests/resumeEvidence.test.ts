@@ -37,9 +37,12 @@ const validDraft = {
 
 describe("resume evidence handling", () => {
   beforeEach(() => {
-    vi.mocked(getJob).mockReturnValue({ uuid: "job-1", title: "Data Platform Engineer" } as never);
+    vi.mocked(getJob).mockReturnValue({ uuid: "job-1", title: "Data Platform Engineer", skills: ["SQL", "Airflow"] } as never);
     vi.mocked(getProfile).mockReturnValue(profile as never);
-    vi.mocked(getAnalysis).mockReturnValue({ requirements: [{ text: "SQL", category: "must_have" }] } as never);
+    vi.mocked(getAnalysis).mockReturnValue({ requirements: [
+      { text: "SQL", category: "must_have", label: "supported", evidenceId: "evidence-experience" },
+      { text: "Airflow", category: "preferred", label: "transferable", evidenceId: "evidence-project" },
+    ] } as never);
     vi.mocked(callLLM).mockReset();
   });
 
@@ -77,6 +80,8 @@ describe("resume evidence handling", () => {
       generatedSummarySources: 1,
       retainedSummarySources: 0,
       profileEvidenceBullets: 2,
+      matchedExperienceBullets: 1,
+      matchedProjectBullets: 1,
     });
     expect(JSON.stringify(warning.mock.calls)).not.toContain("PRIVATE");
   });
@@ -104,6 +109,8 @@ describe("resume evidence handling", () => {
       generatedSummarySources: 1,
       retainedSummarySources: 0,
       profileEvidenceBullets: 2,
+      matchedExperienceBullets: 1,
+      matchedProjectBullets: 1,
     });
     expect(JSON.stringify(warning.mock.calls)).not.toContain("PRIVATE");
   });
@@ -122,9 +129,52 @@ describe("resume evidence handling", () => {
   });
 
   it("fails instead of returning a bare resume when retry still has no evidence-backed content", async () => {
+    vi.mocked(getAnalysis).mockReturnValue({
+      requirements: [{ text: "SQL", category: "must_have", label: "unclear", evidenceId: null }],
+    } as never);
     vi.mocked(callLLM).mockResolvedValue(emptyDraft as never);
 
     await expect(buildResume("job-1")).rejects.toThrow("The model could not produce an evidence-backed resume. Review the profile evidence and retry.");
     expect(callLLM).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends analysis-matched evidence IDs and requests deterministic output", async () => {
+    vi.mocked(callLLM).mockResolvedValue(validDraft as never);
+
+    await buildResume("job-1");
+
+    const options = vi.mocked(callLLM).mock.calls[0][0];
+    expect(JSON.parse(options.user).matchingEvidenceIds).toEqual({
+      experience: ["evidence-experience"],
+      projects: ["evidence-project"],
+    });
+    expect((options as unknown as { temperature: number }).temperature).toBe(0);
+  });
+
+  it("fills empty resume sections from analysis-supported profile evidence", async () => {
+    vi.mocked(callLLM).mockResolvedValue({ ...emptyDraft, skills: [] } as never);
+
+    const resume = await buildResume("job-1");
+
+    expect(callLLM).toHaveBeenCalledTimes(2);
+    expect(resume.skills).toEqual(["sql", "airflow"]);
+    expect(resume.experience[0].bullets).toEqual([{ text: "PRIVATE source experience bullet.", sourceId: "evidence-experience" }]);
+    expect(resume.projects[0].bullets).toEqual([{ text: "PRIVATE source project bullet.", sourceId: "evidence-project" }]);
+  });
+
+  it("retains the best usable draft when a retry returns no content", async () => {
+    vi.mocked(getAnalysis).mockReturnValue({
+      requirements: [{ text: "SQL", category: "must_have", label: "unclear", evidenceId: null }],
+    } as never);
+    vi.mocked(callLLM)
+      .mockResolvedValueOnce({ ...validDraft, summary: { text: "x".repeat(7000), sourceIds: ["evidence-experience"] } } as never)
+      .mockResolvedValueOnce(emptyDraft as never);
+
+    const resume = await buildResume("job-1");
+
+    expect(callLLM).toHaveBeenCalledTimes(2);
+    expect(resume.summary.text).toHaveLength(7000);
+    expect(resume.experience).toHaveLength(1);
+    expect(resume.projects).toHaveLength(1);
   });
 });

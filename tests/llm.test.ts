@@ -37,6 +37,17 @@ describe("local LLM helper", () => {
     });
   });
 
+  it("uses an explicit temperature override when supplied", async () => {
+    setEndpoint();
+    const fetchMock = vi.fn().mockResolvedValue(response({ choices: [{ message: { content: '{"answer":"stable"}' } }] }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(callLLM({ system: "Analyze.", user: "Input.", schema, temperature: 0 } as never))
+      .resolves.toEqual({ answer: "stable" });
+
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1].body)).temperature).toBe(0);
+  });
+
   it("falls back to JSON object mode when the endpoint rejects JSON Schema", async () => {
     setEndpoint();
     const fetchMock = vi.fn()

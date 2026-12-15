@@ -14,6 +14,7 @@ type LLMOptions<T> = {
   user: string;
   schema: z.ZodType<T>;
   maxTokens?: number;
+  temperature?: number;
 };
 
 function config(): { baseUrl: string; model: string } {
@@ -85,7 +86,7 @@ function validationDiagnostic(error: unknown, attempt: number) {
   return { attempt, type: "response", message: error instanceof Error ? error.message : "Unknown response error." };
 }
 
-export async function callLLM<T>({ system, user, schema, maxTokens }: LLMOptions<T>): Promise<T> {
+export async function callLLM<T>({ system, user, schema, maxTokens, temperature = 0.1 }: LLMOptions<T>): Promise<T> {
   const { baseUrl, model } = config();
   const jsonSchema = z.toJSONSchema(schema);
   delete jsonSchema.$schema;
@@ -98,7 +99,7 @@ export async function callLLM<T>({ system, user, schema, maxTokens }: LLMOptions
     while (true) {
       const body: Record<string, unknown> = {
         model,
-        temperature: 0.1,
+        temperature,
         messages: [
           { role: "system", content: `${system}\nReturn only one valid JSON object. Do not use Markdown fences.` },
           { role: "user", content: userMessage },
