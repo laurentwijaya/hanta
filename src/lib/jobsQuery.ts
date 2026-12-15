@@ -58,14 +58,23 @@ export function listJobs({
   status,
   sortBy = "prescore",
   limit = 100,
-}: { status?: JobStatus; sortBy?: JobSort; limit?: number }): JobRow[] {
+  offset = 0,
+}: { status?: JobStatus; sortBy?: JobSort; limit?: number; offset?: number }): JobRow[] {
   const orderBy = sortBy === "posted_at" ? "posted_at DESC, prescore DESC" : "prescore DESC, posted_at DESC";
   const safeLimit = Math.max(1, Math.min(500, Math.trunc(limit)));
-  const query = `SELECT * FROM jobs ${status ? "WHERE status = ?" : ""} ORDER BY ${orderBy} LIMIT ?`;
+  const safeOffset = Math.max(0, Math.trunc(offset));
+  const query = `SELECT * FROM jobs ${status ? "WHERE status = ?" : ""} ORDER BY ${orderBy} LIMIT ? OFFSET ?`;
   const rows = (status
-    ? getDB().prepare(query).all(status, safeLimit)
-    : getDB().prepare(query).all(safeLimit)) as StoredJob[];
+    ? getDB().prepare(query).all(status, safeLimit, safeOffset)
+    : getDB().prepare(query).all(safeLimit, safeOffset)) as StoredJob[];
   return rows.map(fromStoredJob);
+}
+
+export function countJobs({ status }: { status?: JobStatus } = {}): number {
+  const row = (status
+    ? getDB().prepare("SELECT COUNT(*) AS count FROM jobs WHERE status = ?").get(status)
+    : getDB().prepare("SELECT COUNT(*) AS count FROM jobs").get()) as { count: number };
+  return row.count;
 }
 
 export function getJob(uuid: string): JobDetail | null {

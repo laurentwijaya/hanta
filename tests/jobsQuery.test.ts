@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getDB } from "../src/lib/db";
 import { saveProfile } from "../src/lib/profile";
-import { getJob, listJobs } from "../src/lib/jobsQuery";
+import { countJobs, getJob, listJobs } from "../src/lib/jobsQuery";
 
 const profile = (skills: string[]) => ({
   name: "Alex Tan", email: "", phone: "", links: [], summary: "", skills,
@@ -46,6 +46,17 @@ describe("jobs queries", () => {
       .toEqual(["recent-low", "newer-high", "older-high"]);
     expect(listJobs({ status: "saved", sortBy: "prescore", limit: 10 }).map((job) => job.uuid))
       .toEqual(["older-high"]);
+  });
+
+  it("counts and paginates jobs without losing the status filter", () => {
+    insertJob("a", { status: "saved", prescore: 90, postedAt: "2026-12-14", skills: [] });
+    insertJob("b", { status: "new", prescore: 80, postedAt: "2026-12-14", skills: [] });
+    insertJob("c", { status: "saved", prescore: 70, postedAt: "2026-12-14", skills: [] });
+
+    expect(countJobs()).toBe(3);
+    expect(countJobs({ status: "saved" })).toBe(2);
+    expect(listJobs({ limit: 1, offset: 1 }).map((job) => job.uuid)).toEqual(["b"]);
+    expect(listJobs({ status: "saved", limit: 1, offset: 1 }).map((job) => job.uuid)).toEqual(["c"]);
   });
 
   it("parses stored job arrays in the detail query", () => {
