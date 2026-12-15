@@ -17,7 +17,7 @@ Requirements: Node.js 20+ and a local Qwen 4 35B-A3B server exposed through oMLX
    npm run dev
    ```
 
-4. Open <http://localhost:3000>, create a profile, and pull jobs from the Jobs page.
+4. Open <http://localhost:3000>, create a profile, and pull jobs from the Jobs page. The development and production commands bind to `127.0.0.1`, so Hanta is only reachable from this machine.
 
 To walk through the product without making MCF requests, seed the fictional dataset:
 
@@ -32,6 +32,8 @@ npm run seed:demo -- --clear
 ```
 
 If the database contains real data, seeding refuses by default. `npm run seed:demo -- --force` first backs up the current database under `data/`, then replaces its contents with the demo dataset. Never commit `.env.local` or `data/`.
+
+The demo seed includes a fictional profile, at least 20 fictional jobs, one pre-analyzed job, six applications across stages, and three role suggestions (two accepted, one pending). Clearing removes only demo rows and settings; an edited profile and real jobs are kept.
 
 ## How matching works
 
@@ -51,21 +53,38 @@ When you choose **Save & analyze**, Hanta ensures the full job description is av
 
 The score weights must-haves at 3 and preferred requirements at 1; responsibilities are shown but unweighted. Labels contribute `supported=1.0`, `transferable=0.6`, `unclear=0.3`, and `gap=0`. The page shows the requirement table and the weighted score breakdown together. A missing set of weighted requirements produces no score, not a zero.
 
-Every profile evidence bullet has a stable ID. A model-generated experience claim cites the bullet IDs it used, and Hanta displays the original text beside the claim. An ID makes the claim traceable; it does not prove that the model paraphrased it faithfully, so review the source text. MCF quotes are checked against the stored plain-text posting; fabricated or mismatched quotes are not shown.
+Every profile evidence bullet has a stable ID. A model-generated experience claim cites the bullet IDs it used, and Hanta displays the original text beside the claim. An ID makes the claim traceable; it does not prove that the model paraphrased it faithfully, so review the source text. MCF quotes are checked against the stored plain-text posting; fabricated or mismatched quotes are not shown. The prompt tells the model to use `unclear` rather than guess, and `unclear` is a valid displayed label.
 
-### Insights and review
+Model responses are validated with Zod. Invalid JSON or schema-mismatched output gets one retry with the validation error appended; if that also fails, the request fails visibly instead of using a partial result.
 
-Skill demand is aggregated from analyzed jobs by matching normalized MCF skill names against extracted must-have/preferred requirement text. The priority is `3 × must-have job count + preferred job count`. Counts are shown with the number of analyzed jobs; fewer than 10 jobs is labeled too small for trends. This is your selected sample, not a market-wide ranking.
+### Insights, suggestions, and review
 
-The review page combines deterministic application/skill metrics with a short model-generated narrative. A narrative observation that cites a number not present in the supplied metrics is suppressed. The response metric is `(interview + rejected) / all applications`; it is shown with its sample size and a too-small-for-trends warning under 10. Median days to interview also shows its sample size and warning.
+Skill demand is aggregated from analyzed saved jobs by matching normalized MCF skill names against extracted must-have/preferred requirement text. The priority is `3 × must-have job count + preferred job count`. The top 10 skills are shown with counts and the number of analyzed jobs; fewer than 10 jobs is labeled too small for trends. This is your selected sample, not a market-wide ranking.
+
+Role suggestions use your profile skills and evidence, target titles, and the 30 most recent pulled job titles. Each suggestion must cite valid profile evidence IDs; each generation stores up to five pending suggestions. Accepting a suggestion adds its title to your pull keywords; dismissing it changes only the suggestion's status. Suggestions are hypotheses from your own search, not market claims.
+
+The overview suggests the next useful step: create a profile, pull jobs, review new jobs, analyze saved jobs, or open the review. Application stages start at `applied` and move forward through `screening`, `interview`, and `offer`; `rejected` and `withdrawn` are terminal, and stages cannot move backward.
+
+The review page combines deterministic application/skill metrics with a short model-generated narrative. Rates show their sample size `n`, and samples under 10 are labeled too few for trends. A narrative observation that cites a number not present in the supplied metrics is suppressed. The response metric is `(interview + rejected) / all applications`; median days to interview also shows its sample size and warning.
+
+### Tailored resume
+
+A tailored resume uses only profile evidence bullets and exact profile skills. Generated bullets and summary claims carry stable source IDs; items with unknown or missing citations are dropped, and matched profile evidence fills sections the model omits. Hanta uses one fixed, single-column ATS-friendly template with no template picker or cover letters. A character-count estimate warns when the draft likely exceeds two pages or leaves a thin second page; warnings do not block printing. The resume opens in the current tab, and screen-only metadata and source evidence are hidden when printed.
+
+## Scope and design decisions
+
+Hanta v0 is local and single-user. It has no accounts or authentication, telemetry, cloud deployment, email or calendar integration, auto-apply, cover letters, multiple resume templates, dark mode, i18n, streaming LLM UI, scheduled or background pulls, or MCF data export. MCF is the only job source in v0; LinkedIn is intentionally not supported.
+
+The interface is light-mode only and flat, with no gradients or shadows. It uses accessible text contrast, a visible focus ring, reduced-motion support, a system font stack, and no third-party fonts or page assets.
 
 ## Data and AI flow
 
-- Hanta stores the profile, jobs, analyses, suggestions, and applications in local SQLite at `data/hanta.db`.
-- MCF search requests go directly from your machine/IP to MCF. Requests are paced at least one second apart; each user-triggered pull uses at most three selected keywords and one search page per keyword.
-- MCF search results may omit or truncate descriptions. Hanta treats them as previews and fetches/caches the authoritative detail the first time a user opens or analyzes a job. Full plain text is required for analysis; raw HTML is never rendered.
-- Profile/job prompts go to `LLM_BASE_URL`, which should point to the local oMLX/Strata server. Hanta sends only the skills/evidence needed for a task, not profile contact details, and has no remote-model fallback. If you configure an off-device endpoint, prompt content goes to that host.
-- Hanta has no accounts, telemetry, scheduled pulls, or automatic applications.
+- Hanta stores the profile, jobs, analyses, suggestions, applications, pulls, and settings in local SQLite at `data/hanta.db`. Existing databases are migrated in place when columns are added.
+- Mutating API requests are rejected when they come from another origin.
+- MCF search and detail requests go directly from your machine/IP to MCF with the `mcf-client: jobseeker` header. Only search and job-detail endpoints are used. Requests are paced at least one second apart and retried once on server or network failure. Each user-triggered pull uses at most three selected keywords and one search page per keyword, filters postings by the 7-day default window, and never resets an existing job's status.
+- MCF search results may omit or truncate descriptions. Hanta treats them as previews and fetches/caches the authoritative detail the first time a user opens or analyzes a job. Stored description HTML is converted to plain text before display, prompts, or evidence checks; raw HTML is never rendered.
+- Profile and job prompts go to `LLM_BASE_URL`, which should point to the local oMLX/Strata server configured in `.env.local`. Hanta sends only the skills and evidence needed for a task, not profile contact details or the free-text profile summary, and has no remote-model fallback. If you configure an off-device endpoint, prompt content goes to that host.
+- Requests prefer strict JSON Schema output and fall back to JSON-object or prompt-only modes if the endpoint rejects structured output. All responses are validated with Zod.
 
 ## Legality and limits
 
